@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "nex-ops-client-side-solution",
+    "id": "1d7f2a0e-ec75-4763-a272-dc2db728fdfb",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.20.0"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "nex-ops description"
+      },
+      "longDescription": {
+        "default": "nex-ops description"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "nex-ops Feature",
+        "description": "The feature that activates elements of the nex-ops solution.",
+        "id": "a325ad60-2602-413d-9e82-f3620fa9aa75",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/nex-ops.sppkg"
+  }
+}

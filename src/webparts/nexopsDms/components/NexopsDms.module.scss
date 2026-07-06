@@ -1,0 +1,1144 @@
+// ── Design tokens — all values sourced from Color Variables.jpg ───────────────
+// Connection Lime family : #70DB4D #96DB6F #A1DF7E #ACE38D #B7E79D #C3EBAD #CEEFBD
+// Data Line family       : #22294F #383F5E #4E5470 #646982 #7B7F93 #9194A5 #A7A9B7
+// Blue family            : #003EAB #0050E2 #6186DC #899ECC #72D9DC #CAE9EC
+// Gray family            : #707070 #9B9B9B #A7A7A7 #C1C1C1 #EBEBEB #F1F1F1 #FFFFFF
+$primary   : #22294F;
+$accent    : #70DB4D;
+$accent-lt : #CEEFBD;
+$blue-1    : #003EAB;
+$blue-2    : #0050E2;
+$blue-3    : #6186DC;
+$blue-lt   : #CAE9EC;
+$dl-2      : #383F5E;
+$dl-3      : #4E5470;
+$dl-4      : #646982;
+$dl-6      : #9194A5;
+$white     : #FFFFFF;
+$border    : #EBEBEB;
+$bg-soft   : #F1F1F1;
+$text-1    : #22294F;
+$text-2    : #383F5E;
+$text-3    : #646982;
+$text-4    : #9194A5;
+$font      : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+
+// ── Resets ────────────────────────────────────────────────────────────────────
+.root *,
+.root *::before,
+.root *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+button { font-family: $font; cursor: pointer; border: none; background: none; }
+a      { font-family: $font; }
+
+// ── Root layout ───────────────────────────────────────────────────────────────
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: $bg-soft;
+  font-family: $font;
+  color: $text-1;
+}
+
+// ── Top Bar ───────────────────────────────────────────────────────────────────
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: $primary;
+  border-bottom: 1px solid rgba($white, 0.08);
+  height: 56px;
+  padding: 0 20px;
+  gap: 16px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 100;
+}
+
+.topBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.topBarLogo {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.nexopsText {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: $accent;
+  line-height: 1;
+}
+
+.topNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.topNavSlot { position: relative; }
+
+.topNavBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.75);
+  transition: color .15s, background .15s;
+  white-space: nowrap;
+  &:hover { color: $white; background: rgba(255,255,255,0.08); }
+}
+
+.topNavBtnActive {
+  color: $white;
+  font-weight: 600;
+  background: rgba(255,255,255,0.12);
+}
+
+.topNavArrow { opacity: 0.7; margin-left: 1px; }
+
+.topDropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  min-width: 160px;
+  z-index: 200;
+  overflow: hidden;
+}
+
+.topDropdownItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: $text-1;
+  transition: background .12s;
+  &:hover { background: $bg-soft; }
+}
+
+// ── Top Bar Right ─────────────────────────────────────────────────────────────
+.topBarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.iconBtn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: rgba($white, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s;
+  &:hover { background: rgba($white, 0.1); color: $white; }
+}
+
+.badge {
+  position: absolute;
+  top: 2px; right: 2px;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: $blue-2;
+  border: 2px solid $primary;
+  color: $white;
+  font-size: 8px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.userChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  transition: background .15s;
+  &:hover { background: rgba(255,255,255,0.08); }
+}
+
+.avatar {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: $accent;
+  color: $primary;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.userInfo { display: flex; flex-direction: column; gap: 1px; }
+.userName  { font-size: 12px; font-weight: 600; color: $white; line-height: 1.2; white-space: nowrap; }
+.userRole  { font-size: 10px; color: rgba(255,255,255,0.55); line-height: 1.2; }
+.userChevron { color: rgba($white, 0.5); flex-shrink: 0; }
+
+// ── Body row ──────────────────────────────────────────────────────────────────
+.bodyRow {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+// ── Left Sidebar ──────────────────────────────────────────────────────────────
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  flex-shrink: 0;
+  background: $white;
+  border-right: 1px solid $border;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+// Department selector
+.deptSelector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-bottom: 1px solid $border;
+  text-align: left;
+  transition: background .12s;
+  &:hover { background: $bg-soft; }
+}
+
+.deptIcon {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  background: $accent-lt;
+  color: $primary;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.deptText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.deptLabel {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: $text-1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deptSub {
+  font-size: 10px;
+  color: $text-4;
+}
+
+.deptChevron { color: $text-4; flex-shrink: 0; }
+
+// Nav items
+.navList {
+  list-style: none;
+  flex: 1;
+  padding: 6px 0;
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: $text-2;
+  text-align: left;
+  transition: background .12s, color .12s;
+  &:hover { background: $bg-soft; color: $text-1; }
+}
+
+.navItemActive {
+  color: $primary;
+  font-weight: 700;
+  background: $accent-lt;
+  .navIcon { color: $accent; }
+}
+
+.activeBar {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: $accent;
+  border-radius: 0 2px 2px 0;
+}
+
+.navIcon  { display: flex; align-items: center; color: $text-4; flex-shrink: 0; }
+.navLabel { flex: 1; }
+.navArrow { color: $text-4; margin-left: auto; flex-shrink: 0; }
+
+.navChildren {
+  list-style: none;
+  background: $bg-soft;
+}
+
+.navChild {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 14px 8px 42px;
+  font-size: 12px;
+  color: $text-3;
+  transition: background .12s, color .12s;
+  &:hover { background: $accent-lt; color: $text-1; }
+}
+
+.navChildActive {
+  color: $primary;
+  font-weight: 600;
+  background: $accent-lt;
+  padding-left: 28px;
+}
+
+.navChildDot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: $accent;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+// Document Support Card
+.docSupportCard {
+  margin: 12px;
+  background: linear-gradient(135deg, rgba($primary,0.04) 0%, rgba($accent,0.08) 100%);
+  border: 1px solid $border;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+
+.docSupportIcon  { color: $blue-2; }
+.docSupportTitle { font-size: 12px; font-weight: 700; color: $primary; }
+.docSupportDesc  { font-size: 10.5px; color: $text-3; line-height: 1.4; }
+
+.docSupportBtn {
+  margin-top: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  background: $accent;
+  color: $primary;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: filter .15s;
+  &:hover { filter: brightness(1.06); }
+}
+
+.docSupportEmail {
+  font-size: 10px;
+  color: $blue-2;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+
+// ── Main Content ──────────────────────────────────────────────────────────────
+.mainContent {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+
+// ── Hero Banner ───────────────────────────────────────────────────────────────
+.hero {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, $primary 0%, $dl-2 60%, $primary 100%);
+  min-height: 160px;
+  max-height: 180px;
+  padding: 22px 28px;
+  overflow: hidden;
+  position: relative;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.heroLeft { z-index: 1; max-width: 520px; flex: 1; }
+
+.heroTitle {
+  font-size: 22px;
+  font-weight: 800;
+  color: $white;
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+
+.heroSubtitle {
+  font-size: 13px;
+  color: rgba(255,255,255,0.7);
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.heroSearch {
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 10px;
+  padding: 0 4px 0 12px;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.heroSearchIco { color: rgba(255,255,255,0.55); flex-shrink: 0; }
+
+.heroSearchInput {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: 12.5px;
+  color: $white;
+  font-family: $font;
+  padding: 10px 0;
+  &::placeholder { color: rgba(255,255,255,0.45); }
+}
+
+.heroSearchFilter {
+  padding: 6px;
+  color: rgba(255,255,255,0.7);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .12s;
+  &:hover { background: rgba(255,255,255,0.1); color: $white; }
+}
+
+.heroSearchAdv {
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: $accent;
+  border-left: 1px solid rgba(255,255,255,0.15);
+  white-space: nowrap;
+  transition: color .12s;
+  &:hover { color: lighten($accent, 10%); }
+}
+
+.heroArt {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.heroSvg { width: 180px; height: 130px; display: block; }
+
+// ── Stats Row ─────────────────────────────────────────────────────────────────
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.statCard {
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: box-shadow .15s;
+  &:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.07); }
+}
+
+.statIconWrap {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.statIcoEl { color: inherit; }
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.statValue {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.statLabel {
+  font-size: 10px;
+  color: $text-4;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statSub {
+  font-size: 9px;
+  color: $text-4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// ── Content Grids ─────────────────────────────────────────────────────────────
+.contentGrid {
+  display: grid;
+  grid-template-columns: 1fr 320px 200px;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.leftCol  { display: flex; flex-direction: column; gap: 12px; }
+.midCol   { display: flex; flex-direction: column; gap: 12px; }
+.rightCol { display: flex; flex-direction: column; gap: 10px; }
+
+.bottomGrid {
+  display: grid;
+  grid-template-columns: 1fr 320px 200px;
+  gap: 12px;
+}
+
+.bottomLeft  { display: flex; flex-direction: column; gap: 12px; }
+.bottomMid   { display: flex; flex-direction: column; gap: 12px; }
+.bottomRight { display: flex; flex-direction: column; gap: 12px; }
+
+// ── Card Shell ────────────────────────────────────────────────────────────────
+.card {
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid $border;
+  gap: 8px;
+}
+
+.cardTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: $primary;
+  flex-shrink: 0;
+}
+
+.viewAllBtn {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: $blue-2;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+  transition: background .12s;
+  white-space: nowrap;
+  &:hover { background: $blue-lt; }
+}
+
+// ── Repository ────────────────────────────────────────────────────────────────
+.repoHeaderActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.repoActionBtn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: $blue-2;
+  color: $white;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: filter .15s;
+  &:hover { filter: brightness(1.1); }
+}
+
+.repoActionBtnOutline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid $border;
+  color: $text-2;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s;
+  &:hover { background: $bg-soft; border-color: $dl-6; }
+}
+
+.repoTabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid $border;
+  padding: 0 16px;
+}
+
+.repoTab {
+  padding: 9px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: $text-3;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color .12s, border-color .12s;
+  &:hover { color: $text-1; }
+}
+
+.repoTabActive {
+  color: $primary;
+  font-weight: 700;
+  border-bottom-color: $accent;
+}
+
+.repoTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.repoTh {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: $text-4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 14px;
+  border-bottom: 1px solid $border;
+  background: $bg-soft;
+}
+
+.repoThInner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.repoSortIco { color: $text-4; }
+
+.repoRow {
+  border-bottom: 1px solid rgba($border, 0.6);
+  transition: background .12s;
+  &:last-child { border-bottom: none; }
+  &:hover { background: $bg-soft; }
+}
+
+.repoRowActive {
+  background: $accent-lt;
+  border-left: 3px solid $accent;
+  .repoName { color: $primary; font-weight: 700; }
+  .repoFolderIcon { color: $accent; }
+}
+
+.repoTd { padding: 10px 14px; vertical-align: middle; }
+
+.repoNameCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repoFolderIcon { color: $text-4; display: flex; align-items: center; }
+.repoName       { font-size: 12.5px; font-weight: 600; color: $text-1; }
+.repoDesc       { font-size: 11.5px; color: $text-3; }
+.repoCount      { font-size: 12.5px; font-weight: 700; color: $primary; text-align: right; }
+
+.repoModified {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.repoDate { font-size: 11px; color: $text-3; white-space: nowrap; }
+.repoBy   { font-size: 10px; color: $text-4; white-space: nowrap; }
+
+.repoMenuBtn {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  color: $text-4;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .12s, color .12s;
+  &:hover { background: $bg-soft; color: $blue-2; }
+}
+
+.repoFooter {
+  padding: 10px 16px;
+  font-size: 11px;
+  color: $text-4;
+  border-top: 1px solid $border;
+  background: $bg-soft;
+}
+
+// ── Recent Documents ──────────────────────────────────────────────────────────
+.recentDocsList { padding: 4px 0; }
+
+.recentDocItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba($border,0.6);
+  transition: background .12s;
+  &:last-child { border-bottom: none; }
+  &:hover { background: $bg-soft; }
+}
+
+.recentDocThumb {
+  width: 36px;
+  height: 44px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.docType_pdf  { background: $blue-lt;   color: $blue-1; }
+.docType_docx { background: $blue-lt;   color: $blue-2; }
+.docType_xlsx { background: $accent-lt; color: $primary; }
+
+.recentDocExt { font-size: 8px; font-weight: 800; }
+
+.recentDocBody { flex: 1; min-width: 0; }
+
+.recentDocCode {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: $blue-2;
+  margin-bottom: 2px;
+}
+
+.recentDocName {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: $text-1;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.recentDocMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recentDocDept {
+  display: inline-block;
+  padding: 1px 6px;
+  background: $blue-lt;
+  color: $blue-1;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.recentDocDateVer { font-size: 10px; color: $text-4; }
+
+.recentDocMenu {
+  flex-shrink: 0;
+  width: 24px; height: 24px;
+  border-radius: 5px;
+  color: $text-4;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .12s;
+  &:hover { background: $bg-soft; color: $text-2; }
+}
+
+.recentDocsFooter {
+  padding: 10px 16px;
+  border-top: 1px solid $border;
+  display: flex;
+  justify-content: center;
+}
+
+.viewAllDocsBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: $blue-2;
+  padding: 6px 16px;
+  border-radius: 7px;
+  border: 1px solid $border;
+  transition: background .12s;
+  &:hover { background: $blue-lt; }
+}
+
+// ── Quick Actions ─────────────────────────────────────────────────────────────
+.quickActionsList { padding: 4px 0; }
+
+.quickActionItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba($border, 0.6);
+  transition: background .12s;
+  &:last-child { border-bottom: none; }
+  &:hover { background: $bg-soft; }
+}
+
+.qaIcon {
+  display: flex;
+  align-items: center;
+  color: $text-3;
+  flex-shrink: 0;
+}
+
+.qaLabel {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  color: $text-2;
+}
+
+// ── Filters Panel ─────────────────────────────────────────────────────────────
+.clearAllBtn {
+  font-size: 11px;
+  color: $blue-2;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+  transition: background .12s;
+  &:hover { background: $blue-lt; }
+}
+
+.filterSelects {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filterSelectGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filterSelectLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: $text-3;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filterSelectBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  background: $bg-soft;
+  border: 1px solid $border;
+  border-radius: 7px;
+  font-size: 12px;
+  color: $text-2;
+  text-align: left;
+  transition: border-color .12s, background .12s;
+  &:hover { border-color: $dl-6; background: $white; }
+}
+
+.filterSelectIco { color: $text-4; flex-shrink: 0; }
+.filterSelectVal { flex: 1; }
+.filterSelectArrow { color: $text-4; flex-shrink: 0; }
+
+.applyFiltersBtn {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 4px 12px 12px;
+  padding: 9px;
+  background: $accent;
+  color: $primary;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  transition: filter .15s;
+  &:hover { filter: brightness(1.06); }
+}
+
+// ── Recently Accessed ─────────────────────────────────────────────────────────
+.recentFilesRow {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+
+.fileCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 90px;
+  max-width: 120px;
+}
+
+.fileThumb {
+  width: 56px;
+  height: 64px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+  &:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+}
+
+.fileExt {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.fileLabel {
+  font-size: 9.5px;
+  color: $text-3;
+  text-align: center;
+  line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.fileTimeAgo {
+  font-size: 9px;
+  color: $text-4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+// ── Document Approvals ────────────────────────────────────────────────────────
+.approvalsList { padding: 4px 0; }
+
+.approvalItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba($border,0.6);
+  transition: background .12s;
+  &:last-child { border-bottom: none; }
+  &:hover { background: $bg-soft; }
+}
+
+.approvalIcon {
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  background: $blue-lt;
+  color: $blue-2;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.approvalBody { flex: 1; min-width: 0; }
+
+.approvalName {
+  font-size: 12px;
+  font-weight: 700;
+  color: $text-1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 3px;
+}
+
+.approvalRequester {
+  font-size: 10.5px;
+  color: $text-4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approvalStatus {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+// ── Storage Overview ──────────────────────────────────────────────────────────
+.storageBody {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.storageUsedRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.storageUsedLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: $text-3;
+}
+
+.storageUsedValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: $primary;
+}
+
+.storageTotal {
+  font-size: 11px;
+  font-weight: 500;
+  color: $text-4;
+}
+
+.storageBar {
+  width: 100%;
+  height: 8px;
+  background: $border;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.storageBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, $blue-2, $blue-3);
+  border-radius: 4px;
+  transition: width .4s ease;
+}
+
+.storagePct {
+  font-size: 10.5px;
+  color: $text-4;
+  text-align: right;
+}
+
+.storageDocCount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px;
+  background: $bg-soft;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+
+.storageDocNum   { font-size: 22px; font-weight: 800; color: $primary; line-height: 1; }
+.storageDocLabel { font-size: 11px; color: $text-4; }
+
+// ── Footer ────────────────────────────────────────────────────────────────────
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: $primary;
+  padding: 14px 24px;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+.footerCopy {
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+}
+
+.footerLinks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.footerLink {
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+  padding: 3px 8px;
+  border-radius: 4px;
+  transition: color .12s, background .12s;
+  &:hover { color: $white; background: rgba(255,255,255,0.08); }
+  & + & {
+    border-left: 1px solid rgba(255,255,255,0.15);
+    border-radius: 0;
+  }
+}
