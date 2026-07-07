@@ -2,33 +2,81 @@
 logs
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
 # Dependency directories
-node_modules
+node_modules/
 
-# Build generated files
-dist
-lib
-release
-solution
-temp
+# SharePoint Framework (SPFx) build output
+dist/
+lib/
+release/
+solution/
+temp/
 *.sppkg
-.heft
+.heft/
 
-# Coverage directory used by tools like istanbul
-coverage
-
-# OSX
-.DS_Store
-
-# Visual Studio files
-.ntvs_analysis.dat
-.vs
-bin
-obj
-
-# Resx Generated Code
+# SPFx auto-generated source files
 *.resx.ts
-
-# Styles Generated Code
 *.scss.ts
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment and secrets (never commit credentials)
+.env
+.env.*
+!.env.example
+
+# ESLint cache
+.eslintcache
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Visual Studio / Visual Studio Code
+.ntvs_analysis.dat
+.vs/
+bin/
+obj/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# JetBrains IDEs
+.idea/
+
+# Optional: uncomment to ignore local Cursor IDE state
+# .cursor/
+
+# Editor swap files
+*.swp
+*.swo
+*~
+
+# Optional package manager artifacts
+*.tgz
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+.yarn-integrity

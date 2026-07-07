@@ -1,0 +1,880 @@
+// ── Design tokens ─────────────────────────────────────────────────────────────
+$primary    : #22294F;
+$accent     : #70DB4D;
+$lime-600   : #96DB6F;
+$lime-100   : #CEEFBD;
+$navy-700   : #4E5470;
+$navy-600   : #646982;
+$blue-700   : #0050E2;
+$blue-500   : #6186DC;
+$teal-400   : #72D9DC;
+$red        : #E53935;
+$amber      : #F59E0B;
+$green-600  : #27AE60;
+$white      : #FFFFFF;
+$bg-soft    : #F8F9FA;
+$border     : #EBEBEB;
+$text-1     : #22294F;
+$text-2     : #383F5E;
+$text-3     : #646982;
+$text-4     : #9194A5;
+$font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+
+:global *, :global *::before, :global *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+.root {
+  display       : flex;
+  flex-direction: column;
+  height        : 100vh;
+  width         : 100%;
+  overflow      : hidden;
+  font-family   : $font;
+  font-size     : 13px;
+  color         : $text-1;
+  line-height   : 1.45;
+  background    : $bg-soft;
+}
+
+// ── TOP BAR ───────────────────────────────────────────────────────────────────
+.topBar {
+  height         : 56px;
+  min-height     : 56px;
+  background     : $primary;
+  box-shadow     : 0 2px 6px rgba(0,0,0,0.25);
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  padding        : 0 20px;
+  gap            : 16px;
+  flex-shrink    : 0;
+  z-index        : 30;
+}
+
+.topBarLeft  { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+
+.topBarBrand {
+  display       : flex;
+  flex-direction: column;
+  align-items   : flex-start;
+  line-height   : 1;
+  gap           : 2px;
+  flex-shrink   : 0;
+}
+
+.brandNexops {
+  font-size     : 9px;
+  font-weight   : 800;
+  color         : $accent;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.topNav { display: flex; gap: 2px; }
+
+.topNavBtn {
+  display      : inline-flex;
+  align-items  : center;
+  gap          : 3px;
+  padding      : 6px 12px;
+  background   : transparent;
+  border       : none;
+  color        : rgba($white, 0.75);
+  font-family  : $font;
+  font-size    : 13px;
+  font-weight  : 500;
+  cursor       : pointer;
+  border-radius: 6px;
+  white-space  : nowrap;
+  transition   : color 0.13s, background 0.13s;
+  position     : relative;
+  &:hover { color: $white; background: rgba($white, 0.08); }
+}
+
+.topNavBtnActive {
+  color      : $accent;
+  font-weight: 600;
+  &::after {
+    content      : '';
+    position     : absolute;
+    bottom       : -4px;
+    left         : 12px;
+    right        : 12px;
+    height       : 2px;
+    background   : $accent;
+    border-radius: 1px;
+  }
+}
+
+.topBarRight { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+.searchBar {
+  display      : flex;
+  align-items  : center;
+  gap          : 8px;
+  background   : $primary;
+  border       : 1px solid rgba($white, 0.15);
+  border-radius: 22px;
+  padding      : 5px 14px;
+  color        : rgba($white, 0.55);
+  width        : 290px;
+  transition   : border-color 0.13s;
+  &:focus-within { border-color: $accent; }
+}
+
+.searchInput {
+  background : transparent;
+  border     : none;
+  outline    : none;
+  color      : $white;
+  font-family: $font;
+  font-size  : 12.5px;
+  flex       : 1;
+  &::placeholder { color: rgba($white, 0.5); }
+}
+
+.iconBtn {
+  position       : relative;
+  background     : transparent;
+  border         : none;
+  color          : rgba($white, 0.7);
+  cursor         : pointer;
+  width          : 34px;
+  height         : 34px;
+  border-radius  : 50%;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  transition     : background 0.13s, color 0.13s;
+  &:hover { background: rgba($white, 0.1); color: $white; }
+}
+
+.badge {
+  position       : absolute;
+  top            : 3px;
+  right          : 3px;
+  width          : 14px;
+  height         : 14px;
+  border-radius  : 50%;
+  background     : $red;
+  border         : 2px solid $primary;
+  color          : $white;
+  font-size      : 8px;
+  font-weight    : 700;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+}
+
+.userChip {
+  display      : flex;
+  align-items  : center;
+  gap          : 9px;
+  padding      : 4px 8px 4px 4px;
+  border-radius: 22px;
+  cursor       : pointer;
+  color        : rgba($white, 0.8);
+  transition   : background 0.13s;
+  &:hover { background: rgba($white, 0.08); }
+}
+
+.avatar {
+  width          : 30px;
+  height         : 30px;
+  border-radius  : 50%;
+  background     : rgba($white, 0.12);
+  border         : 2px solid $accent;
+  color          : $white;
+  font-size      : 11px;
+  font-weight    : 700;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  flex-shrink    : 0;
+}
+
+.userName { font-size: 12.5px; font-weight: 600; color: $white; white-space: nowrap; }
+.userRole { font-size: 10.5px; color: rgba($white, 0.55); white-space: nowrap; }
+
+// ── BODY ROW ──────────────────────────────────────────────────────────────────
+.bodyRow  { display: flex; flex: 1; overflow: hidden; }
+
+.mainArea {
+  flex           : 1;
+  min-width      : 0;
+  display        : flex;
+  flex-direction : column;
+  overflow-y     : auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.colsRow         { display: flex; flex: 1; }
+.leftMidWrapper  { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.heroRow         { display: flex; align-items: stretch; flex-shrink: 0; }
+.leftMidCols     { display: flex; flex: 1; }
+.heroSpacer      { height: 240px; flex-shrink: 0; display: block; }
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+.sidebar {
+  width          : 190px;
+  min-width      : 190px;
+  flex-shrink    : 0;
+  background     : $white;
+  border-right   : 1px solid $border;
+  display        : flex;
+  flex-direction : column;
+  overflow-y     : auto;
+  scrollbar-width: thin;
+  scrollbar-color: $border transparent;
+}
+
+.navList   { list-style: none; padding: 8px 8px 4px; flex-shrink: 0; }
+
+.navItem {
+  display       : flex;
+  align-items   : center;
+  gap           : 9px;
+  width         : 100%;
+  padding       : 9px 10px 9px 14px;
+  background    : transparent;
+  border        : none;
+  border-radius : 7px;
+  cursor        : pointer;
+  position      : relative;
+  color         : $text-3;
+  font-family   : $font;
+  font-size     : 12.5px;
+  font-weight   : 400;
+  text-align    : left;
+  transition    : background 0.14s, color 0.14s;
+  margin-bottom : 1px;
+  &:hover { background: rgba($blue-700, 0.05); color: $text-1; }
+}
+
+.navActive {
+  background  : rgba($blue-700, 0.08);
+  color       : $blue-700;
+  font-weight : 600;
+  border-left : 3px solid $blue-700;
+  padding-left: 11px;
+  .navIcon { color: $blue-700; }
+}
+
+.activeBar  { display: none; }
+.navIcon    { display: flex; align-items: center; flex-shrink: 0; color: $text-4; transition: color 0.14s; }
+.navLabel   { flex: 1; }
+
+.navBadge {
+  background     : $blue-700;
+  color          : $white;
+  font-size      : 9.5px;
+  font-weight    : 700;
+  border-radius  : 10px;
+  padding        : 1px 6px;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+}
+
+.quickLinks     { padding: 14px 12px 8px; border-top: 1px solid $border; margin-top: 4px; flex-shrink: 0; }
+.quickLinksHeading {
+  font-size     : 9.5px;
+  font-weight   : 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color         : $text-4;
+  margin-bottom : 8px;
+}
+.quickLinkItem  { display: flex; align-items: center; gap: 7px; margin-bottom: 1px; }
+.qlBullet       { width: 4px; height: 4px; border-radius: 50%; background: $text-4; flex-shrink: 0; opacity: 0.6; }
+
+.qlBtn {
+  background   : transparent;
+  border       : none;
+  padding      : 5px 4px;
+  color        : $text-3;
+  font-family  : $font;
+  font-size    : 12px;
+  cursor       : pointer;
+  text-align   : left;
+  border-radius: 5px;
+  width        : 100%;
+  transition   : color 0.13s, background 0.13s;
+  &:hover { color: $text-1; background: $bg-soft; }
+}
+
+.feedbackBox {
+  margin       : auto 10px 16px;
+  background   : $primary;
+  border-radius: 10px;
+  padding      : 14px;
+  flex-shrink  : 0;
+}
+.fbTitle { font-size: 12.5px; font-weight: 700; color: $white; margin-bottom: 6px; }
+.fbDesc  { font-size: 11px; color: rgba($white, 0.55); line-height: 1.5; margin-bottom: 12px; }
+.fbCta {
+  width        : 100%;
+  padding      : 8px 0;
+  background   : $accent;
+  color        : $primary;
+  border       : none;
+  border-radius: 6px;
+  font-family  : $font;
+  font-size    : 12px;
+  font-weight  : 700;
+  cursor       : pointer;
+  transition   : background 0.13s;
+  &:hover { background: $lime-600; }
+}
+
+// ── COLUMNS ───────────────────────────────────────────────────────────────────
+.leftCol {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: visible;
+}
+.midCol {
+  width: 320px; min-width: 320px; flex-shrink: 0;
+  display: flex; flex-direction: column;
+  border-left: 1px solid $border; overflow: visible;
+}
+.rightCol {
+  width: 280px; min-width: 280px; flex-shrink: 0;
+  display: flex; flex-direction: column;
+  border-left: 1px solid $border; overflow: visible;
+}
+.colPad { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+// ── HERO ──────────────────────────────────────────────────────────────────────
+.hero {
+  position: relative; flex: 1; min-width: 0; flex-shrink: 0;
+  min-height: 240px; background: $primary; overflow: hidden;
+}
+.heroBg {
+  position: absolute; inset: 0;
+  background: linear-gradient(140deg, #0A1628 0%, #131E3A 35%, #0D2040 65%, #091830 100%);
+  overflow: hidden;
+}
+.heroGrad {
+  position  : absolute;
+  inset     : 0;
+  background: linear-gradient(180deg, rgba(10,22,40,0.1) 0%, rgba(9,20,38,0.4) 50%, rgba(5,12,28,0.85) 100%);
+  z-index   : 1;
+}
+.building {
+  position     : absolute;
+  bottom       : 0;
+  background   : linear-gradient(180deg, rgba($navy-700,0.55) 0%, rgba($primary,0.92) 100%);
+  border-radius: 2px 2px 0 0;
+}
+.tower { position: absolute; right: 14%; bottom: 0; width: 60px; z-index: 2; }
+.towerBody {
+  width: 60px; height: 180px;
+  background: linear-gradient(180deg, rgba($navy-600,0.4) 0%, rgba($primary,0.85) 100%);
+  border-radius: 4px 4px 0 0; position: relative;
+  &::before, &::after {
+    content: ''; position: absolute;
+    background: rgba($accent, 0.12); border-radius: 2px;
+  }
+  &::before { width:8px;height:8px;top:20px;left:8px; box-shadow:0 16px 0 rgba($accent,0.12),0 32px 0 rgba($accent,0.08); }
+  &::after  { width:8px;height:8px;top:20px;right:8px; box-shadow:0 16px 0 rgba($accent,0.12),0 32px 0 rgba($accent,0.08); }
+}
+.towerLight {
+  width:4px; height:4px; border-radius:50%; background:$accent;
+  margin:0 auto; box-shadow:0 0 8px 3px rgba($accent,0.4);
+}
+.heroInner  { position:relative; z-index:3; display:flex; align-items:stretch; min-height:240px; height:100%; }
+.heroContent { flex:1; padding:32px 28px 28px; max-width:460px; display:flex; flex-direction:column; }
+.heroWelcome { font-size:12.5px; color:rgba($white,0.6); margin-bottom:4px; }
+.heroTitle   { font-size:36px; font-weight:800; line-height:1.1; margin-bottom:10px; letter-spacing:-0.5px; }
+.heroTitleLime  { color:$accent; display:inline; }
+.heroTitleWhite { color:$white; display:inline; }
+.heroSubtitle   { font-size:13px; color:rgba($white,0.65); line-height:1.6; }
+.heroBtns       { display:flex; gap:12px; margin-top:20px; }
+.heroBtn {
+  padding:10px 22px; border-radius:7px; font-family:$font; font-weight:700; font-size:13px;
+  cursor:pointer; transition:background 0.13s, transform 0.13s;
+  &:hover { transform:translateY(-1px); }
+}
+.heroBtnFilled  { background:$accent; color:$primary; border:none; &:hover{background:$lime-600;} }
+.heroBtnOutline { background:transparent; color:$white; border:2px solid rgba($white,0.7); text-decoration:none; display:inline-flex; align-items:center; &:hover{background:rgba($white,0.1);} }
+
+// ── ANNOUNCEMENTS PANEL ───────────────────────────────────────────────────────
+.announcementsPanel {
+  width:290px; min-width:290px; flex-shrink:0; background:$white;
+  border-left:1px solid $border; display:flex; flex-direction:column; padding:14px 14px 10px;
+}
+.announcementsHeader {
+  display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;
+}
+.announcementsTitle {
+  display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:$text-1;
+}
+.announcementsViewAll {
+  background:transparent; border:none; color:$accent; font-family:$font;
+  font-size:11.5px; font-weight:600; cursor:pointer; transition:opacity 0.13s;
+  &:hover { opacity:0.75; }
+}
+.announcementItem {
+  display:flex; align-items:flex-start; gap:10px;
+  padding:10px 0; border-bottom:1px solid $border;
+  &:last-child { border-bottom:none; }
+}
+.announcementIcon {
+  width:32px; height:32px; border-radius:8px; background:rgba($primary,0.07);
+  display:flex; align-items:center; justify-content:center; color:$blue-700; flex-shrink:0;
+}
+.announcementBody  { flex:1; min-width:0; }
+.announcementTitle { font-size:12px; font-weight:600; color:$text-1; line-height:1.3; margin-bottom:2px; }
+.announcementText  { font-size:11px; color:$text-3; line-height:1.4; }
+.announcementTime  { font-size:10px; color:$text-4; white-space:nowrap; flex-shrink:0; margin-top:2px; }
+
+// ── CARD ──────────────────────────────────────────────────────────────────────
+.card {
+  background:$white; border:1px solid $border; border-radius:12px;
+  padding:16px; box-shadow:0 1px 4px rgba($primary,0.05);
+}
+.colCard { flex:1; }
+.cardHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.cardTitle  { font-size:13.5px; font-weight:700; color:$text-1; }
+.cardLink {
+  display:inline-flex; align-items:center; gap:2px; background:transparent; border:none;
+  color:$blue-700; font-family:$font; font-size:11.5px; font-weight:600; cursor:pointer; transition:opacity 0.13s;
+  &:hover { opacity:0.75; }
+}
+
+// ── GLOBAL SITES MAP ──────────────────────────────────────────────────────────
+.mapRow     { display:flex; gap:12px; align-items:flex-start; }
+.mapWrap    { flex:1; min-width:0; }
+.worldMapSvg {
+  width:100%; height:auto; border-radius:6px; background:$bg-soft;
+  border:1px solid $border; padding:6px; display:block;
+}
+.pinMapWrap {
+  position:relative; width:100%;
+}
+.globalMapStack {
+  position:relative; width:100%;
+}
+.mapStage {
+  position:relative;
+  width:100%;
+  line-height:0;
+  border-radius:6px;
+  border:1px solid #94A3B8;
+  background:#EEF2F8;
+  overflow:hidden;
+}
+.mapZoomLayer {
+  position:relative;
+  width:100%;
+  will-change:transform;
+}
+.worldMapInner {
+  width:100% !important;
+  display:block;
+  :global(.worldmap__wrapper) {
+    width:100% !important; max-width:100% !important; min-height:0;
+  }
+  :global(.worldmap__figure-container) {
+    margin:0; width:100% !important; max-width:100% !important;
+    border:none; border-radius:0;
+    overflow:hidden; background:transparent;
+  }
+  :global(svg) {
+    display:block; width:100% !important; height:auto !important;
+    max-width:100% !important; vertical-align:top;
+  }
+  :global(path) {
+    pointer-events:none !important;
+    cursor:default !important;
+  }
+  :global(.worldmap__region--hover) {
+    stroke-width:0.6 !important;
+    stroke-opacity:0.9 !important;
+  }
+}
+.worldMapRegion {
+  pointer-events:none;
+}
+.mapPinSvg {
+  position:absolute;
+  top:0;
+  left:0;
+  width:100%;
+  height:auto;
+  display:block;
+  pointer-events:none;
+  overflow:visible;
+  z-index:1;
+}
+.mapPinSvgMarker {
+  cursor:pointer; pointer-events:auto; outline:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,0.25));
+  &:hover, &:focus { filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35)) brightness(1.08); }
+}
+.pinOverlay {
+  position:absolute; inset:0; pointer-events:none;
+}
+.cityPin {
+  position:absolute;
+  width:10px; height:10px;
+  margin:-10px 0 0 -5px;
+  background:$accent;
+  border:2px solid $white;
+  border-radius:50% 50% 50% 0;
+  transform:rotate(-45deg);
+  box-shadow:0 1px 5px rgba(0,0,0,0.35);
+  cursor:pointer; pointer-events:auto; padding:0; z-index:1;
+  transition:transform 0.12s, box-shadow 0.12s;
+  &:hover, &:focus {
+    transform:rotate(-45deg) scale(1.15);
+    box-shadow:0 2px 8px rgba(0,0,0,0.3);
+    outline:none;
+  }
+}
+.pinMapSvg {
+  width:100%; height:auto; display:block; border-radius:6px;
+  background:$white; border:1px solid $border;
+}
+.mapPin {
+  cursor:pointer; outline:none;
+  &:hover path, &:focus path { filter:brightness(1.08); }
+}
+.mapPinTooltip {
+  position:absolute; top:8px; left:8px; z-index:2;
+  background:$primary; color:$white; border-radius:8px;
+  padding:10px 12px; min-width:170px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.18);
+  pointer-events:none;
+}
+.mapPinTooltipTitleOnly {
+  font-size:13px; font-weight:700; margin:0;
+}
+.mapPinTooltipTitle {
+  font-size:13px; font-weight:700; margin:0 0 8px;
+  padding-bottom:6px; border-bottom:1px solid rgba($white,0.15);
+}
+.mapPinTooltipRow {
+  display:flex; align-items:center; gap:6px;
+  font-size:11px; margin-bottom:4px;
+  strong { margin-left:auto; font-size:12px; }
+  &:last-child { margin-bottom:0; }
+}
+.mapPinTooltipDot {
+  width:8px; height:8px; border-radius:50%; flex-shrink:0;
+}
+.mapStatsLegend { display:flex; flex-direction:column; gap:10px; min-width:140px; padding-top:4px; }
+.mapStatRow     { display:flex; align-items:center; gap:8px; font-size:12px; }
+.mapStatPin {
+  width:10px; height:10px; border-radius:50%; flex-shrink:0;
+  border:1.5px solid rgba($white,0.8); box-shadow:0 0 0 1px rgba(0,0,0,0.15);
+}
+.mapStatLabel { color:$text-2; flex:1; }
+.mapStatCount { font-weight:700; color:$text-1; margin-left:auto; }
+
+// ── KEY HIGHLIGHTS ────────────────────────────────────────────────────────────
+.hlRow  { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+.hlCard {
+  text-align:center; padding:12px 8px 10px; background:$bg-soft;
+  border:1px solid $border; border-radius:10px; transition:border-color 0.13s, box-shadow 0.13s;
+  &:hover { border-color:$accent; box-shadow:0 0 0 3px rgba($accent,0.1); }
+}
+.hlValue    { font-size:22px; font-weight:700; color:$text-1; line-height:1; margin-bottom:2px; }
+.hlUnit     { font-size:13px; font-weight:700; color:$accent; margin-left:1px; }
+.hlLabel    { font-size:10.5px; color:$text-3; margin:4px 0 2px; line-height:1.3; }
+.hlCardSub  { font-size:10px; color:$text-4; margin-bottom:6px; }
+.sparkline  { display:block; margin:0 auto; }
+
+// ── OPERATIONAL SNAPSHOT ──────────────────────────────────────────────────────
+.snapHeader  { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.snapDropdown {
+  display:inline-flex; align-items:center; gap:3px; background:$bg-soft;
+  border:1px solid $border; border-radius:6px; padding:4px 10px;
+  font-family:$font; font-size:11.5px; color:$text-3; cursor:pointer; transition:border-color 0.13s;
+  &:hover { border-color:$text-3; }
+}
+.snapGrid {
+  display              : grid;
+  grid-template-columns: 1fr 1fr;
+  gap                  : 8px;
+  margin-bottom        : 2px;
+  overflow             : hidden;
+  min-width            : 0;
+}
+.snapCard {
+  background   : $bg-soft;
+  border       : 1px solid $border;
+  border-radius: 10px;
+  padding      : 10px;
+  display      : flex;
+  flex-direction: column;
+  gap          : 3px;
+  min-width    : 0;
+  overflow     : hidden;
+}
+.snapCardIconRow { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
+.snapCardMetric  { font-size:11px; color:$text-3; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.snapCardValue   { font-size:24px; font-weight:800; color:$text-1; line-height:1; margin:3px 0; }
+.snapTrendRow    { display:flex; align-items:center; gap:4px; min-width:0; }
+.snapCardTrend        { font-size:11px; font-weight:600; }
+.snapCardTrendDown    { color:$green-600; }
+.snapCardTrendUp      { color:$red; }
+.snapCardTrendNeutral { color:$blue-700; }
+.snapCardSub { font-size:10px; color:$text-4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.snapDashLink {
+  display:flex; align-items:center; gap:4px; background:none; border:none;
+  border-top:1px solid $border; width:100%; padding:10px 0 2px; margin-top:10px;
+  font-family:$font; font-size:12px; color:$blue-700; font-weight:600; cursor:pointer; transition:opacity 0.13s;
+  &:hover { opacity:0.75; }
+}
+
+// ── NEXOPS NEWS ───────────────────────────────────────────────────────────────
+.featuredNews {
+  position:relative; border-radius:10px; overflow:hidden; min-height:200px;
+  margin-bottom:12px;
+  background:linear-gradient(140deg,#0A1628 0%,#131E3A 55%,#0D2040 100%);
+  display:flex; flex-direction:column; justify-content:flex-end; padding:16px;
+  text-decoration:none;
+  &:hover { opacity:0.92; }
+}
+.featuredBadge {
+  position:absolute; top:12px; left:12px; background:$accent; color:$primary;
+  font-size:10px; font-weight:700; padding:3px 10px; border-radius:4px; letter-spacing:0.5px;
+}
+.featuredContent { position:relative; z-index:1; }
+.featuredTitle   { font-size:20px; font-weight:700; color:$white; line-height:1.2; margin-bottom:6px; }
+.featuredSub     { font-size:12px; color:rgba($white,0.75); line-height:1.5; }
+
+.newsSmallList { display:flex; flex-direction:column; }
+.newsSmall {
+  display:flex; gap:10px; padding:10px 0; border-bottom:1px solid $border; text-decoration:none;
+  &:last-child { border-bottom:none; }
+  &:hover .newsTitle { color:$blue-700; }
+}
+.newsSmallThumb {
+  width:72px; height:54px; border-radius:6px; flex-shrink:0;
+  background:linear-gradient(135deg,#0A1628,#1a2848);
+}
+.newsThumb0 { background:linear-gradient(135deg,#0A1628,#1a2848); }
+.newsThumb1 { background:linear-gradient(135deg,#0a1a10,#112010); }
+.newsThumb2 { background:linear-gradient(135deg,#1a0a28,#22103a); }
+.newsSmallBody { flex:1; display:flex; flex-direction:column; gap:2px; }
+.newsTitle     { font-size:12.5px; font-weight:600; color:$text-1; line-height:1.3; transition:color 0.13s; }
+.newsExcerpt   { font-size:11px; color:$text-3; line-height:1.4; }
+.newsTime      { font-size:10.5px; color:$text-4; margin-top:2px; }
+
+// ── UPCOMING EVENTS ───────────────────────────────────────────────────────────
+.eventList  { display:flex; flex-direction:column; gap:8px; margin-bottom:6px; }
+.eventItem  {
+  display:flex; gap:10px; align-items:flex-start; padding:8px;
+  border-radius:8px; cursor:pointer; transition:background 0.13s;
+  &:hover { background:$bg-soft; }
+}
+.eventDate {
+  min-width:44px; width:44px; height:52px; border-radius:8px;
+  background:rgba($primary,0.06); border:1px solid rgba($primary,0.12);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0;
+}
+.eventDay      { font-size:22px; font-weight:800; color:$primary; line-height:1; }
+.eventMonth    { font-size:9px; font-weight:700; color:$text-4; letter-spacing:0.5px; text-transform:uppercase; }
+.eventTitle    { font-size:12px; font-weight:600; color:$text-1; margin-bottom:2px; }
+.eventTime     { font-size:11px; color:$text-3; margin-bottom:1px; }
+.eventLocation { display:flex; align-items:center; gap:3px; font-size:10.5px; color:$text-4; }
+.viewAllEventsBtn {
+  width:100%; margin-top:8px; padding:9px; background:$white; border:1px solid $border;
+  border-radius:7px; font-family:$font; color:$text-2; font-size:12.5px; font-weight:600;
+  cursor:pointer; transition:background 0.13s, border-color 0.13s;
+  &:hover { background:$bg-soft; border-color:$text-3; }
+}
+
+// ── REQUEST PORTAL ────────────────────────────────────────────────────────────
+.rpRow {
+  display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;
+}
+.rpIcon {
+  width:40px; height:40px; background:rgba($accent,0.12); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; color:$accent; flex-shrink:0;
+}
+.rpDesc { font-size:11.5px; color:$text-3; line-height:1.5; margin-top:4px; }
+.rpCta {
+  display:block; width:100%; padding:10px 0; background:$accent; color:$primary;
+  border:none; border-radius:7px; font-family:$font; font-size:13px; font-weight:700;
+  cursor:pointer; text-align:center; text-decoration:none; transition:background 0.13s;
+  &:hover { background:$lime-600; }
+}
+
+// ── GLOBAL FOOTPRINT ──────────────────────────────────────────────────────────
+.fpSection {
+  background:$primary; padding:20px 16px; display:flex; align-items:center;
+  gap:12px; flex-shrink:0; width:100%;
+}
+.fpSectionLeft   { min-width:152px; max-width:152px; flex-shrink:0; }
+.fpSectionTitle  { font-size:16px; font-weight:700; color:$white; line-height:1.3; margin-bottom:8px; }
+.fpSectionSub    { font-size:11px; color:rgba($white,0.65); line-height:1.5; margin-bottom:14px; }
+.fpViewAllBtn {
+  padding:8px 16px; background:transparent; color:$accent; border:1.5px solid $accent;
+  border-radius:6px; font-family:$font; font-size:12px; font-weight:600; cursor:pointer; transition:background 0.13s;
+  &:hover { background:rgba($accent,0.1); }
+}
+.fpSectionCards {
+  flex:1; min-width:0; display:flex; gap:10px;
+  overflow-x:auto; scroll-behavior:smooth; scrollbar-width:none; -ms-overflow-style:none; align-items:stretch;
+  &::-webkit-scrollbar { display:none; }
+}
+.fpCarouselBtn {
+  width:30px; height:30px; border-radius:50%; background:rgba($white,0.15);
+  border:1px solid rgba($white,0.3); color:$white; display:flex; align-items:center;
+  justify-content:center; cursor:pointer; flex-shrink:0; font-size:16px; transition:background 0.13s;
+  &:hover { background:rgba($white,0.28); }
+}
+.fpSiteCard {
+  flex:1; min-width:148px; max-width:220px; min-height:185px; border-radius:10px;
+  overflow:hidden; position:relative; cursor:pointer; display:flex;
+  flex-direction:column; justify-content:flex-end; flex-shrink:0; transition:transform 0.18s;
+  &:hover { transform:translateY(-2px); }
+}
+.fpStatusBadge {
+  position:absolute; top:10px; left:10px; font-size:9px; font-weight:700;
+  padding:3px 8px; border-radius:4px; text-transform:uppercase; letter-spacing:0.4px; z-index:2; white-space:nowrap;
+}
+.fpStatusOp     { background:$green-600; color:$white; }
+.fpStatusUnder  { background:$amber;     color:$white; }
+.fpStatusFuture { background:$blue-700;  color:$white; }
+.fpCardContent {
+  position:relative; z-index:2; padding:10px 12px;
+  background:linear-gradient(180deg,transparent 0%,rgba(0,0,0,0.78) 100%);
+}
+.fpCity     { font-size:15px; font-weight:700; color:$white; line-height:1.2; margin-bottom:2px; }
+.fpCountry  { font-size:11px; color:rgba($white,0.8); font-weight:400; }
+.fpDcName   { font-size:11px; color:rgba($white,0.7); margin-bottom:5px; }
+.fpMetric       { font-size:12px; font-weight:600; }
+.fpMetricGreen  { color:$accent; }
+.fpMetricAmber  { color:$amber; }
+.fpMetricBlue   { color:#72D9DC; }
+
+// ── CONTENT FRAME (iframe middle panel) ───────────────────────────────────────
+.contentFrame {
+  flex           : 1;
+  display        : flex;
+  flex-direction : column;
+  min-height     : 0;
+  overflow       : hidden;
+  background     : $white;
+}
+
+.contentIframe {
+  flex      : 1;
+  width     : 100%;
+  border    : none;
+  min-height: 0;
+}
+
+.contentFrameBar {
+  flex-shrink    : 0;
+  display        : flex;
+  justify-content: flex-end;
+  padding        : 8px 16px;
+  border-top     : 1px solid $border;
+  background     : $bg-soft;
+}
+
+.contentFrameOpenBtn {
+  background   : transparent;
+  border       : 1px solid $border;
+  border-radius: 6px;
+  padding      : 6px 14px;
+  font-family  : $font;
+  font-size    : 12px;
+  font-weight  : 500;
+  color        : $blue-700;
+  cursor       : pointer;
+  transition   : background 0.13s, border-color 0.13s;
+  &:hover { background: rgba($blue-700, 0.06); border-color: $blue-500; }
+}
+
+// ── UNDER CONSTRUCTION (inline middle panel) ────────────────────────────────────
+.underConstruction {
+  flex           : 1;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  padding        : 32px 24px;
+  background     : $bg-soft;
+  min-height     : 400px;
+}
+
+.underConstructionCard {
+  background   : $white;
+  border-radius: 12px;
+  width        : 100%;
+  max-width    : 520px;
+  box-shadow   : 0 4px 24px rgba(0, 0, 0, 0.08);
+  overflow     : hidden;
+}
+
+.underConstructionHeader {
+  padding      : 14px 24px;
+  border-bottom: 1px solid $border;
+}
+
+.underConstructionBack {
+  background  : none;
+  border      : none;
+  cursor      : pointer;
+  color       : $blue-700;
+  font-size   : 13px;
+  font-weight : 500;
+  display     : flex;
+  align-items : center;
+  gap         : 4px;
+  padding     : 0;
+  font-family : $font;
+  &:hover { text-decoration: underline; }
+}
+
+.underConstructionBody {
+  padding   : 48px 24px 56px;
+  text-align: center;
+}
+
+.underConstructionTitle {
+  font-size    : 22px;
+  font-weight  : 700;
+  color        : $text-1;
+  margin-bottom: 16px;
+}
+
+.underConstructionText {
+  font-size  : 14px;
+  color      : $text-3;
+  line-height: 1.6;
+  margin     : 0 auto;
+  max-width  : 380px;
+  strong { color: $text-1; }
+}
+
+.underConstructionIcon {
+  margin-top: 32px;
+  opacity   : 0.18;
+}
+
+// ── FOOTER ────────────────────────────────────────────────────────────────────
+.footer {
+  background:$primary; color:$white; padding:12px 24px;
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:11px; flex-shrink:0; border-top:1px solid rgba($white,0.08);
+}
+.footerLeft  { color:rgba($white,0.5); }
+.footerRight { display:flex; align-items:center; }
+.footerLink {
+  color:rgba($white,0.6); background:none; border:none;
+  border-right:1px solid rgba($white,0.2); cursor:pointer; font-family:$font; font-size:11px;
+  padding:0 10px; transition:color 0.13s;
+  &:last-child { border-right:none; }
+  &:hover { color:$white; }
+}
+
+// ── Misc ──────────────────────────────────────────────────────────────────────
+.sidebarLogo { padding:16px 14px 12px; border-bottom:1px solid $border; flex-shrink:0; }
+.loadingText { font-size:12px; color:$text-4; text-align:center; padding:16px 0; }
+.emptyText   { font-size:12px; color:$text-4; text-align:center; padding:16px 0; font-style:italic; }

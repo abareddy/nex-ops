@@ -17,11 +17,20 @@
           "manifest": "./src/extensions/nexopsNav/NexopsNavApplicationCustomizer.manifest.json"
         }
       ]
+    },
+    "nexops-landing-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/nexopsLanding/NexopsLandingWebPart.js",
+          "manifest": "./src/webparts/nexopsLanding/NexopsLandingWebPart.manifest.json"
+        }
+      ]
     }
   },
   "externals": {},
   "localizedResources": {
     "NexopsDmsWebPartStrings": "lib/webparts/nexopsDms/loc/{locale}.js",
-    "NexopsNavApplicationCustomizerStrings": "lib/extensions/nexopsNav/loc/{locale}.js"
+    "NexopsNavApplicationCustomizerStrings": "lib/extensions/nexopsNav/loc/{locale}.js",
+    "NexopsLandingWebPartStrings": "lib/webparts/nexopsLanding/loc/{locale}.js"
   }
 }
