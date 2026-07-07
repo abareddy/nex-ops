@@ -9,10 +9,19 @@
           "manifest": "./src/webparts/nexopsDms/NexopsDmsWebPart.manifest.json"
         }
       ]
+    },
+    "nexops-nav-application-customizer": {
+      "components": [
+        {
+          "entrypoint": "./lib/extensions/nexopsNav/NexopsNavApplicationCustomizer.js",
+          "manifest": "./src/extensions/nexopsNav/NexopsNavApplicationCustomizer.manifest.json"
+        }
+      ]
     }
   },
   "externals": {},
   "localizedResources": {
-    "NexopsDmsWebPartStrings": "lib/webparts/nexopsDms/loc/{locale}.js"
+    "NexopsDmsWebPartStrings": "lib/webparts/nexopsDms/loc/{locale}.js",
+    "NexopsNavApplicationCustomizerStrings": "lib/extensions/nexopsNav/loc/{locale}.js"
   }
 }
