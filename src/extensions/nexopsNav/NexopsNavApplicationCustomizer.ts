@@ -42,10 +42,27 @@ export default class NexopsNavApplicationCustomizer
 
   public async onInit(): Promise<void> {
     Log.info(LOG_SOURCE, `Initialized ${strings.Title}`);
+
+    if (this._isEmbeddedInIframe()) {
+      Log.info(LOG_SOURCE, 'Page is embedded in an iframe — skipping nav bar render.');
+      return Promise.resolve();
+    }
+
     this.context.placeholderProvider.changedEvent.add(this, this._renderNavBar);
     await this._fetchUserProfile();
     await this._renderNavBar();
     return Promise.resolve();
+  }
+
+  // ─── Detect same-site pages loaded inside the NexOps content frame ───────
+
+  private _isEmbeddedInIframe(): boolean {
+    try {
+      return window.self !== window.top;
+    } catch (e) {
+      // Cross-origin access to window.top throws — that only happens when framed.
+      return true;
+    }
   }
 
   // ─── Fetch user profile ───────────────────────────────────────────────────

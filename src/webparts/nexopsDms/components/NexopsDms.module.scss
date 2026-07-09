@@ -700,7 +700,7 @@ a      { font-family: $font; }
 }
 
 .repoFolderIcon { color: $text-4; display: flex; align-items: center; }
-.repoName       { font-size: 12.5px; font-weight: 600; color: $text-1; }
+.repoName       { font-size: 12.5px; font-weight: 600; color: $text-1; text-decoration: none; &:hover { color: $blue-2; text-decoration: underline; } }
 .repoDesc       { font-size: 11.5px; color: $text-3; }
 .repoCount      { font-size: 12.5px; font-weight: 700; color: $primary; text-align: right; }
 

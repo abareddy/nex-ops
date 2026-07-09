@@ -1,7 +1,28 @@
 import * as React from 'react';
 import styles from './NexopsDms.module.scss';
+import { WebPartContext } from '@microsoft/sp-webpart-base';
+import {
+  getLibraryStats,
+  getRecentDocuments,
+  getLibraryHierarchy,
+  getMyFavoritesCount,
+  getRecentlyAccessed,
+  fetchUserApproverContext,
+  fetchMyPendingApprovals,
+  getDisplayName,
+  ILibraryConfig,
+} from '../services/DmsSharedService';
 
-// ── SVG icon paths ────────────────────────────────────────────────────────────
+export interface INexopsDmsProps {
+  context: WebPartContext;
+  siteUrl: string;
+  activeLibraryUrl: string;
+  redlineLibraryUrl: string;
+  archiveLibraryUrl: string;
+  storageQuotaGB: number;
+}
+
+// ── SVG icon paths (unchanged) ─────────────────────────────────────────────────
 const IC = {
   grid       : 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   building   : 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z',
@@ -27,12 +48,6 @@ const IC = {
   mail       : 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z',
   help       : 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z',
   filter     : 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
-  hse        : 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z',
-  improve    : 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z',
-  contacts   : 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
-  planning   : 'M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z',
-  analytics  : 'M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z',
-  work       : 'M20 6h-2.18c.07-.44.18-.88.18-1.35C18 2.53 15.48 0 12 0S6 2.53 6 4.65c0 .47.11.91.18 1.35H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-8-4c1.7 0 2 1.27 2 1.65 0 .38-.3 1.35-2 1.35S10 4.03 10 3.65C10 3.27 10.3 2 12 2zm0 10c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6 8H6v-1c0-2 4-3 6-3s6 1 6 3v1z',
 };
 
 const Ico = ({ d, size = 16, className = '' }: { d: string; size?: number; className?: string }) => (
@@ -41,35 +56,7 @@ const Ico = ({ d, size = 16, className = '' }: { d: string; size?: number; class
   </svg>
 );
 
-// ── Static data ────────────────────────────────────────────────────────────────
-
-const STATS = [
-  { value: '12,458', label: 'Total Documents',  sub: '+8% vs last month', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#003EAB', numColor: '#22294F' },
-  { value: '842',    label: 'Folders',          sub: '+5% vs last month', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#0050E2', numColor: '#0050E2' },
-  { value: '156',    label: 'Recently Added',   sub: 'This week',         iconPath: IC.clock,  iconBg: '#F1F1F1', icoColor: '#646982', numColor: '#22294F' },
-  { value: '73',     label: 'My Favorites',     sub: 'Documents',         iconPath: IC.star,   iconBg: '#CEEFBD', icoColor: '#70DB4D', numColor: '#22294F' },
-  { value: '29',     label: 'Awaiting Review',  sub: 'Documents',         iconPath: IC.clock,  iconBg: '#CAE9EC', icoColor: '#6186DC', numColor: '#22294F' },
-  { value: '17',     label: 'Expiring Soon',    sub: 'Within 30 days',    iconPath: IC.alert,  iconBg: '#F1F1F1', icoColor: '#4E5470', numColor: '#22294F' },
-];
-
-const REPOSITORIES = [
-  { name: '01_Management Systems',    description: 'Policies, procedures and management system documents', documents: '324',   modified: 'Mar 15, 2025', modifiedBy: 'John Smith',        active: false },
-  { name: '02_Operations',            description: 'Operations manuals and standard operating procedures', documents: '1,856', modified: 'Mar 14, 2025', modifiedBy: 'Sarah Ahmed',        active: true  },
-  { name: '03_Maintenance',           description: 'Maintenance procedures and technical documents',        documents: '2,143', modified: 'Mar 13, 2025', modifiedBy: 'Ali Hassan',          active: false },
-  { name: '04_Safety & Compliance',   description: 'HSE, risk assessments and compliance records',         documents: '1,672', modified: 'Mar 12, 2025', modifiedBy: 'Mohammed Ibrahim',    active: false },
-  { name: '05_Projects',              description: 'Project documentation and reports',                     documents: '1,204', modified: 'Mar 11, 2025', modifiedBy: 'Fatima Al Zaabi',    active: false },
-  { name: '06_Training & Competency', description: 'Training materials and competency records',             documents: '987',   modified: 'Mar 10, 2025', modifiedBy: 'Omar Khalid',         active: false },
-  { name: '07_Finance & Procurement', description: 'Financial, procurement and vendor documents',           documents: '645',   modified: 'Mar 09, 2025', modifiedBy: 'Layla Hassan',        active: false },
-  { name: '08_Reports & Analytics',   description: 'Reports, dashboards and analytics',                     documents: '1,627', modified: 'Mar 08, 2025', modifiedBy: 'Khalid Al Rashidi',  active: false },
-];
-
-const RECENT_DOCS = [
-  { code: 'SOP-OPS-017', name: 'Incident Escalation Procedure',      dept: 'Management Systems',    date: 'May 20, 2025', version: 'v2.1', type: 'pdf'  },
-  { code: 'OPS-MAN-002', name: 'Operations Manual - DXB-1',          dept: 'Operations',            date: 'May 19, 2025', version: 'v5.0', type: 'docx' },
-  { code: 'PM-PLN-045',  name: 'Preventive Maintenance Plan',         dept: 'Maintenance',           date: 'May 18, 2025', version: 'v3.2', type: 'xlsx' },
-  { code: 'RA-2025-015', name: 'Risk Assessment - Electrical Room 1', dept: 'Safety & Compliance',   date: 'May 18, 2025', version: 'v1.0', type: 'pdf'  },
-  { code: 'TRN-PLC-101', name: 'PLC Troubleshooting Guide',           dept: 'Training & Competency', date: 'May 17, 2025', version: 'v1.4', type: 'docx' },
-];
+const s = styles as Record<string, string>;
 
 const FILTER_SELECTS = [
   { id: 'docType',   label: 'Document Type',  value: 'All Types',         hasIcon: false },
@@ -79,20 +66,41 @@ const FILTER_SELECTS = [
   { id: 'dateRange', label: 'Date Modified',  value: 'Select Date Range', hasIcon: true  },
 ];
 
-const RECENT_FILES = [
-  { ext: 'PDF',  name: 'Emergency Response Plan - DXB-1',        timeAgo: '2 hours ago', color: '#003EAB', bg: '#CAE9EC' },
-  { ext: 'DOCX', name: 'Chiller Plant Start-up Procedure',       timeAgo: 'Today',       color: '#0050E2', bg: '#CAE9EC' },
-  { ext: 'XLSX', name: 'Monthly Operations Dashboard - May 2025',timeAgo: 'Yesterday',   color: '#70DB4D', bg: '#CEEFBD' },
-  { ext: 'PDF',  name: 'HSE Inspection Checklist',               timeAgo: '2 days ago',  color: '#003EAB', bg: '#CAE9EC' },
-  { ext: 'DOCX', name: 'BMS Alarm Troubleshooting Guide',        timeAgo: '3 days ago',  color: '#0050E2', bg: '#CAE9EC' },
+const QUICK_ACTIONS_LIST = [
+  { label: 'Upload Document',    icon: IC.upload   },
+  { label: 'Create Folder',      icon: IC.folder   },
+  { label: 'Request Document',   icon: IC.doc      },
+  { label: 'Document Approval',  icon: IC.shield   },
+  { label: 'Manage Permissions', icon: IC.settings },
+  { label: 'Bulk Upload',        icon: IC.upload   },
 ];
 
-const APPROVALS = [
-  { name: 'SOP-OPS-021 Work Permit Procedure',        requestedBy: 'Ali Hassan',       date: 'May 20, 2025', status: 'Pending', statusColor: '#646982' },
-  { name: 'MAINT-003 Cooling Tower Maintenance SOP',  requestedBy: 'Mohammed Ibrahim', date: 'May 19, 2025', status: 'Pending', statusColor: '#646982' },
-];
+const fileExt = (name: string) => (name.split('.').pop() || '').toUpperCase();
 
-// ── Hero Banner ────────────────────────────────────────────────────────────────
+const formatDate = (d: string | Date) => {
+  const date = d instanceof Date ? d : new Date(d);
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const formatBytes = (bytes: number) => {
+  if (bytes === 0) return '0 GB';
+  const gb = bytes / (1024 * 1024 * 1024);
+  return `${gb.toFixed(1)} GB`;
+};
+
+// ServerRelativeUrl is host-relative (e.g. "/sites/Corp/Shared Documents/file.docx") —
+// prefix it with the target site's origin to get an openable absolute URL.
+const toAbsoluteDocUrl = (siteUrl: string, serverRelativeUrl?: string): string => {
+  if (!serverRelativeUrl) return '';
+  if (/^https?:\/\//i.test(serverRelativeUrl)) return serverRelativeUrl;
+  try {
+    return new URL(siteUrl).origin + serverRelativeUrl;
+  } catch {
+    return serverRelativeUrl;
+  }
+};
+
+// ── Hero Banner (unchanged) ────────────────────────────────────────────────────
 const HeroBanner: React.FC = () => (
   <div className={styles.hero}>
     <div className={styles.heroLeft}>
@@ -137,29 +145,104 @@ const HeroBanner: React.FC = () => (
   </div>
 );
 
-// ── Stats Row ──────────────────────────────────────────────────────────────────
-const StatsRow: React.FC = () => (
-  <div className={styles.statsRow}>
-    {STATS.map((s, i) => (
-      <div key={i} className={styles.statCard}>
-        <div className={styles.statIconWrap} style={{ background: s.iconBg, color: s.icoColor }}>
-          <Ico d={s.iconPath} size={18} className={styles.statIcoEl}/>
-        </div>
-        <div className={styles.statBody}>
-          <span className={styles.statValue} style={{ color: s.numColor }}>{s.value}</span>
-          <span className={styles.statLabel}>{s.label}</span>
-          {s.sub && <span className={styles.statSub}>{s.sub}</span>}
-        </div>
-      </div>
-    ))}
-  </div>
-);
+// ── Root ───────────────────────────────────────────────────────────────────────
+const NexopsDms: React.FC<INexopsDmsProps> = ({
+  context, siteUrl, activeLibraryUrl, redlineLibraryUrl, archiveLibraryUrl, storageQuotaGB,
+}) => {
+  const libraries: ILibraryConfig[] = React.useMemo(() => [
+    { name: 'Active',  url: activeLibraryUrl },
+    { name: 'Redline', url: redlineLibraryUrl },
+    { name: 'Archive', url: archiveLibraryUrl },
+  ], [activeLibraryUrl, redlineLibraryUrl, archiveLibraryUrl]);
 
-// ── Document Repository ────────────────────────────────────────────────────────
-const DocumentRepositories: React.FC = () => {
-  const [activeTab, setActiveTab] = React.useState<'folders' | 'categories'>('folders');
+  const [loading, setLoading] = React.useState(true);
+  const [libStats, setLibStats] = React.useState({ totalDocs: 0, totalFolders: 0, totalBytes: 0, totalLibraries: 3 });
+  const [recentDocs, setRecentDocs] = React.useState<any[]>([]);
+  const [favoritesCount, setFavoritesCount] = React.useState(0);
+  const [pendingApprovals, setPendingApprovals] = React.useState<any[]>([]);
+  const [recentlyAccessed, setRecentlyAccessed] = React.useState<any[]>([]);
+  const [activeLibTab, setActiveLibTab] = React.useState<'Active' | 'Redline' | 'Archive'>('Active');
+  const [libHierarchy, setLibHierarchy] = React.useState<{ folders: any[]; files: any[] }>({ folders: [], files: [] });
 
-  return (
+  React.useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const currentUserLogin = context.pageContext.user.loginName;
+
+        const [stats, recent, favCount, accessed, approverCtx] = await Promise.all([
+          getLibraryStats(context, siteUrl, libraries),
+          getRecentDocuments(context, siteUrl, libraries, 5),
+          getMyFavoritesCount(context, siteUrl, currentUserLogin),
+          getRecentlyAccessed(context, 5),
+          fetchUserApproverContext(context, siteUrl, currentUserLogin),
+        ]);
+
+        setLibStats(stats);
+        setRecentDocs(recent);
+        setFavoritesCount(favCount);
+        setRecentlyAccessed(accessed);
+
+        // "Awaiting Review" + "Document Approvals" both = pending on current user.
+        // Swap to an org-wide "Status eq Pending" count instead if that's what you want the KPI to show.
+        const myPending = await fetchMyPendingApprovals(context, siteUrl, approverCtx, 'Functional Manager');
+        setPendingApprovals(myPending);
+      } catch (err) {
+        console.error('❌ Error loading DMS landing data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [context, siteUrl, libraries]);
+
+  React.useEffect(() => {
+    const loadHierarchy = async () => {
+      let lib: ILibraryConfig | undefined;
+      for (let i = 0; i < libraries.length; i++) {
+        if (libraries[i].name === activeLibTab) {
+          lib = libraries[i];
+          break;
+        }
+      }
+      if (!lib || !lib.url) return;
+      try {
+        const data = await getLibraryHierarchy(context, siteUrl, lib.url);
+        setLibHierarchy(data);
+      } catch (err) {
+        console.error(`❌ Error loading hierarchy for ${activeLibTab}:`, err);
+      }
+    };
+    loadHierarchy();
+  }, [activeLibTab, libraries, context, siteUrl]);
+
+  const STATS = [
+    { value: loading ? '…' : libStats.totalDocs.toLocaleString(), label: 'Total Documents', sub: 'Across all libraries', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#003EAB', numColor: '#22294F' },
+    { value: loading ? '…' : libStats.totalFolders.toLocaleString(), label: 'Folders', sub: 'Across all libraries', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#0050E2', numColor: '#0050E2' },
+    { value: loading ? '…' : recentDocs.length.toString(), label: 'Recently Added', sub: 'Top 5 shown below', iconPath: IC.clock, iconBg: '#F1F1F1', icoColor: '#646982', numColor: '#22294F' },
+    { value: loading ? '…' : favoritesCount.toString(), label: 'My Favorites', sub: 'Documents', iconPath: IC.star, iconBg: '#CEEFBD', icoColor: '#70DB4D', numColor: '#22294F' },
+    { value: loading ? '…' : pendingApprovals.length.toString(), label: 'Awaiting Review', sub: 'Pending on you', iconPath: IC.clock, iconBg: '#CAE9EC', icoColor: '#6186DC', numColor: '#22294F' },
+    { value: 'N/A', label: 'Expiring Soon', sub: 'Logic pending', iconPath: IC.alert, iconBg: '#F1F1F1', icoColor: '#4E5470', numColor: '#22294F' },
+  ];
+
+  const StatsRow = () => (
+    <div className={styles.statsRow}>
+      {STATS.map((st, i) => (
+        <div key={i} className={styles.statCard}>
+          <div className={styles.statIconWrap} style={{ background: st.iconBg, color: st.icoColor }}>
+            <Ico d={st.iconPath} size={18} className={styles.statIcoEl}/>
+          </div>
+          <div className={styles.statBody}>
+            <span className={styles.statValue} style={{ color: st.numColor }}>{st.value}</span>
+            <span className={styles.statLabel}>{st.label}</span>
+            {st.sub && <span className={styles.statSub}>{st.sub}</span>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const DocumentRepositories = () => (
     <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={styles.cardTitle}>Document Repository</h2>
@@ -176,14 +259,13 @@ const DocumentRepositories: React.FC = () => {
       </div>
 
       <div className={styles.repoTabs}>
-        <button
-          className={`${styles.repoTab} ${activeTab === 'folders' ? styles.repoTabActive : ''}`}
-          onClick={() => setActiveTab('folders')}
-        >Folders</button>
-        <button
-          className={`${styles.repoTab} ${activeTab === 'categories' ? styles.repoTabActive : ''}`}
-          onClick={() => setActiveTab('categories')}
-        >Categories</button>
+        {(['Active', 'Redline', 'Archive'] as const).map((tab) => (
+          <button
+            key={tab}
+            className={`${styles.repoTab} ${activeLibTab === tab ? styles.repoTabActive : ''}`}
+            onClick={() => setActiveLibTab(tab)}
+          >{tab}</button>
+        ))}
       </div>
 
       <table className={styles.repoTable}>
@@ -192,27 +274,49 @@ const DocumentRepositories: React.FC = () => {
             <th className={styles.repoTh}>
               <span className={styles.repoThInner}>Name <Ico d={IC.chevDown} size={10} className={styles.repoSortIco}/></span>
             </th>
-            <th className={styles.repoTh}>Description</th>
-            <th className={styles.repoTh} style={{ textAlign: 'right' }}>Documents</th>
+            <th className={styles.repoTh}>Type</th>
+            <th className={styles.repoTh} style={{ textAlign: 'right' }}>Size</th>
             <th className={styles.repoTh}>Last Updated</th>
             <th className={styles.repoTh}/>
           </tr>
         </thead>
         <tbody>
-          {REPOSITORIES.map((r, i) => (
-            <tr key={i} className={`${styles.repoRow} ${r.active ? styles.repoRowActive : ''}`}>
+          {libHierarchy.folders.map((f, i) => (
+            <tr key={`f-${i}`} className={styles.repoRow}>
               <td className={styles.repoTd}>
                 <div className={styles.repoNameCell}>
                   <span className={styles.repoFolderIcon}><Ico d={IC.folder} size={16}/></span>
-                  <span className={styles.repoName}>{r.name}</span>
+                  <span className={styles.repoName}>{f.Name}</span>
                 </div>
               </td>
-              <td className={`${styles.repoTd} ${styles.repoDesc}`}>{r.description}</td>
-              <td className={`${styles.repoTd} ${styles.repoCount}`}>{r.documents}</td>
+              <td className={`${styles.repoTd} ${styles.repoDesc}`}>Folder</td>
+              <td className={`${styles.repoTd} ${styles.repoCount}`}>{f.ItemCount ?? '-'} items</td>
+              <td className={styles.repoTd}>-</td>
+              <td className={styles.repoTd}>
+                <button className={styles.repoMenuBtn} aria-label="More options">
+                  <Ico d={IC.moreV} size={16}/>
+                </button>
+              </td>
+            </tr>
+          ))}
+          {libHierarchy.files.map((doc, i) => (
+            <tr key={`doc-${i}`} className={styles.repoRow}>
+              <td className={styles.repoTd}>
+                <div className={styles.repoNameCell}>
+                  <span className={styles.repoFolderIcon}><Ico d={IC.doc} size={16}/></span>
+                  <a
+                    className={styles.repoName}
+                    href={toAbsoluteDocUrl(siteUrl, doc.ServerRelativeUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >{doc.Name}</a>
+                </div>
+              </td>
+              <td className={`${styles.repoTd} ${styles.repoDesc}`}>{fileExt(doc.Name)}</td>
+              <td className={`${styles.repoTd} ${styles.repoCount}`}>{formatBytes(doc.Length || 0)}</td>
               <td className={styles.repoTd}>
                 <div className={styles.repoModified}>
-                  <span className={styles.repoDate}>{r.modified}</span>
-                  <span className={styles.repoBy}>by {r.modifiedBy}</span>
+                  <span className={styles.repoDate}>{doc.TimeLastModified ? formatDate(doc.TimeLastModified) : '-'}</span>
                 </div>
               </td>
               <td className={styles.repoTd}>
@@ -226,191 +330,216 @@ const DocumentRepositories: React.FC = () => {
       </table>
 
       <div className={styles.repoFooter}>
-        Showing 1 to 8 of 8 folders
+        Showing {libHierarchy.folders.length + libHierarchy.files.length} items in {activeLibTab}
+      </div>
+    </div>
+  );
+
+  const RecentDocuments = () => (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Recent Documents</h2>
+        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
+      </div>
+      <div className={styles.recentDocsList}>
+        {recentDocs.map((doc, i) => {
+          const item = doc.ListItemAllFields || {};
+          const ext = fileExt(doc.Name).toLowerCase();
+          const docUrl = toAbsoluteDocUrl(siteUrl, doc.ServerRelativeUrl);
+          return (
+            <div
+              key={i}
+              className={styles.recentDocItem}
+              style={{ cursor: docUrl ? 'pointer' : 'default' }}
+              onClick={() => docUrl && window.open(docUrl, '_blank', 'noopener,noreferrer')}
+            >
+              <div className={`${styles.recentDocThumb} ${s[`docType_${ext}`] || ''}`}>
+                <span className={styles.recentDocExt}>{ext.toUpperCase()}</span>
+              </div>
+              <div className={styles.recentDocBody}>
+                <p className={styles.recentDocCode}>{item.GUID0 || '-'}</p>
+                <p className={styles.recentDocName}>{doc.Name}</p>
+                <div className={styles.recentDocMeta}>
+                  <span className={styles.recentDocDept}>{getDisplayName(item.FU || doc.libraryName || '-')}</span>
+                  <span className={styles.recentDocDateVer}>{formatDate(doc.TimeCreated)}</span>
+                </div>
+              </div>
+              <button
+                className={styles.recentDocMenu}
+                aria-label="More options"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Ico d={IC.moreV} size={16}/>
+              </button>
+            </div>
+          );
+        })}
+        {!loading && recentDocs.length === 0 && (
+          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>No documents found yet.</p>
+        )}
+      </div>
+      <div className={styles.recentDocsFooter}>
+        <button className={styles.viewAllDocsBtn}>
+          View All Documents <Ico d={IC.chevRight} size={13}/>
+        </button>
+      </div>
+    </div>
+  );
+
+  const QuickActions = () => (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Quick Actions</h2>
+      </div>
+      <div className={styles.quickActionsList}>
+        {QUICK_ACTIONS_LIST.map((qa, i) => (
+          <button key={i} className={styles.quickActionItem}>
+            <span className={styles.qaIcon}><Ico d={qa.icon} size={15}/></span>
+            <span className={styles.qaLabel}>{qa.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const FiltersPanel = () => (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Filters</h2>
+        <button className={styles.clearAllBtn}>Clear All</button>
+      </div>
+      <div className={styles.filterSelects}>
+        {FILTER_SELECTS.map(f => (
+          <div key={f.id} className={styles.filterSelectGroup}>
+            <label className={styles.filterSelectLabel}>{f.label}</label>
+            <button className={styles.filterSelectBtn}>
+              {f.hasIcon && <Ico d={IC.calendar} size={13} className={styles.filterSelectIco}/>}
+              <span className={styles.filterSelectVal}>{f.value}</span>
+              <Ico d={IC.chevDown} size={13} className={styles.filterSelectArrow}/>
+            </button>
+          </div>
+        ))}
+      </div>
+      <button className={styles.applyFiltersBtn}>Apply Filters</button>
+    </div>
+  );
+
+  const RecentlyAccessed = () => (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Recently Accessed by You</h2>
+        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
+      </div>
+      <div className={styles.recentFilesRow}>
+        {recentlyAccessed.map((f: any, i: number) => {
+          const webUrl = f.resourceReference && f.resourceReference.webUrl ? f.resourceReference.webUrl : '';
+          const name = webUrl ? webUrl.split('/').pop() : 'Untitled';
+          const ext = fileExt(name);
+          const lastAccessed = f.lastUsed && f.lastUsed.lastAccessedDateTime ? f.lastUsed.lastAccessedDateTime : '';
+          return (
+            <div
+              key={i}
+              className={styles.fileCard}
+              style={{ cursor: webUrl ? 'pointer' : 'default' }}
+              onClick={() => webUrl && window.open(webUrl, '_blank', 'noopener,noreferrer')}
+            >
+              <div className={styles.fileThumb} style={{ background: '#CAE9EC', color: '#003EAB' }}>
+                <span className={styles.fileExt}>{ext}</span>
+              </div>
+              <span className={styles.fileLabel}>{name}</span>
+              <span className={styles.fileTimeAgo}>{lastAccessed ? formatDate(lastAccessed) : '-'}</span>
+            </div>
+          );
+        })}
+        {!loading && recentlyAccessed.length === 0 && (
+          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>
+            No recent activity found (or Graph insights permission not yet approved).
+          </p>
+        )}
+      </div>
+    </div>
+  );
+
+  const DocumentApprovals = () => (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardTitle}>Document Approvals</h2>
+        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
+      </div>
+      <div className={styles.approvalsList}>
+        {pendingApprovals.slice(0, 5).map((a, i) => (
+          <div key={i} className={styles.approvalItem}>
+            <div className={styles.approvalIcon}>
+              <Ico d={IC.doc} size={16}/>
+            </div>
+            <div className={styles.approvalBody}>
+              <p className={styles.approvalName}>{a.Title}</p>
+              <p className={styles.approvalRequester}>Requested by {a.Requestor} • {formatDate(a.Created)}</p>
+            </div>
+            <span className={styles.approvalStatus} style={{ color: '#646982', borderColor: '#646982' }}>
+              {a.pendingWithLabel}
+            </span>
+          </div>
+        ))}
+        {!loading && pendingApprovals.length === 0 && (
+          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>Nothing pending your approval right now.</p>
+        )}
+      </div>
+    </div>
+  );
+
+  const StorageOverview = () => {
+    const usedGB = libStats.totalBytes / (1024 * 1024 * 1024);
+    const pct = storageQuotaGB > 0 ? Math.min(100, (usedGB / storageQuotaGB) * 100) : 0;
+    return (
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.cardTitle}>Storage Overview</h2>
+          <button className={styles.viewAllBtn}>View Details <Ico d={IC.chevRight} size={11}/></button>
+        </div>
+        <div className={styles.storageBody}>
+          <div className={styles.storageUsedRow}>
+            <span className={styles.storageUsedLabel}>Used Storage</span>
+            <span className={styles.storageUsedValue}>
+              {usedGB.toFixed(2)} GB <span className={styles.storageTotal}>/ {storageQuotaGB} GB (target)</span>
+            </span>
+          </div>
+          <div className={styles.storageBar}>
+            <div className={styles.storageBarFill} style={{ width: `${pct}%` }}/>
+          </div>
+          <p className={styles.storagePct}>{pct.toFixed(0)}% of target</p>
+          <div className={styles.storageDocCount}>
+            <span className={styles.storageDocNum}>{libStats.totalDocs.toLocaleString()}</span>
+            <span className={styles.storageDocLabel}>Total Documents</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.bodyRow}>
+        <div className={styles.mainContent}>
+          <HeroBanner/>
+          <StatsRow/>
+          <div className={styles.contentGrid}>
+            <div className={styles.leftCol}><DocumentRepositories/></div>
+            <div className={styles.midCol}><RecentDocuments/></div>
+            <div className={styles.rightCol}>
+              <QuickActions/>
+              <FiltersPanel/>
+            </div>
+          </div>
+          <div className={styles.bottomGrid}>
+            <div className={styles.bottomLeft}><RecentlyAccessed/></div>
+            <div className={styles.bottomMid}><DocumentApprovals/></div>
+            <div className={styles.bottomRight}><StorageOverview/></div>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
-
-// ── Recent Documents ───────────────────────────────────────────────────────────
-const RecentDocuments: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Recent Documents</h2>
-      <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
-    </div>
-    <div className={styles.recentDocsList}>
-      {RECENT_DOCS.map((doc, i) => (
-        <div key={i} className={styles.recentDocItem}>
-         <div className={`${styles.recentDocThumb} ${s[`docType_${doc.type}`]}`}>
-            <span className={styles.recentDocExt}>{doc.type.toUpperCase()}</span>
-          </div>
-          <div className={styles.recentDocBody}>
-            <p className={styles.recentDocCode}>{doc.code}</p>
-            <p className={styles.recentDocName}>{doc.name}</p>
-            <div className={styles.recentDocMeta}>
-              <span className={styles.recentDocDept}>{doc.dept}</span>
-              <span className={styles.recentDocDateVer}>{doc.date} • {doc.version}</span>
-            </div>
-          </div>
-          <button className={styles.recentDocMenu} aria-label="More options">
-            <Ico d={IC.moreV} size={16}/>
-          </button>
-        </div>
-      ))}
-    </div>
-    <div className={styles.recentDocsFooter}>
-      <button className={styles.viewAllDocsBtn}>
-        View All Documents <Ico d={IC.chevRight} size={13}/>
-      </button>
-    </div>
-  </div>
-);
-
-// ── Quick Actions ──────────────────────────────────────────────────────────────
-const QUICK_ACTIONS_LIST = [
-  { label: 'Upload Document',    icon: IC.upload   },
-  { label: 'Create Folder',      icon: IC.folder   },
-  { label: 'Request Document',   icon: IC.doc      },
-  { label: 'Document Approval',  icon: IC.shield   },
-  { label: 'Manage Permissions', icon: IC.settings },
-  { label: 'Bulk Upload',        icon: IC.upload   },
-];
-
-const QuickActions: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Quick Actions</h2>
-    </div>
-    <div className={styles.quickActionsList}>
-      {QUICK_ACTIONS_LIST.map((qa, i) => (
-        <button key={i} className={styles.quickActionItem}>
-          <span className={styles.qaIcon}><Ico d={qa.icon} size={15}/></span>
-          <span className={styles.qaLabel}>{qa.label}</span>
-        </button>
-      ))}
-    </div>
-  </div>
-);
-const s = styles as Record<string, string>;
-
-// ── Filters Panel ──────────────────────────────────────────────────────────────
-const FiltersPanel: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Filters</h2>
-      <button className={styles.clearAllBtn}>Clear All</button>
-    </div>
-    <div className={styles.filterSelects}>
-      {FILTER_SELECTS.map(f => (
-        <div key={f.id} className={styles.filterSelectGroup}>
-          <label className={styles.filterSelectLabel}>{f.label}</label>
-          <button className={styles.filterSelectBtn}>
-            {f.hasIcon && <Ico d={IC.calendar} size={13} className={styles.filterSelectIco}/>}
-            <span className={styles.filterSelectVal}>{f.value}</span>
-            <Ico d={IC.chevDown} size={13} className={styles.filterSelectArrow}/>
-          </button>
-        </div>
-      ))}
-    </div>
-    <button className={styles.applyFiltersBtn}>Apply Filters</button>
-  </div>
-);
-
-// ── Recently Accessed By You ───────────────────────────────────────────────────
-const RecentlyAccessed: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Recently Accessed by You</h2>
-      <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
-    </div>
-    <div className={styles.recentFilesRow}>
-      {RECENT_FILES.map((f, i) => (
-        <div key={i} className={styles.fileCard}>
-          <div className={styles.fileThumb} style={{ background: f.bg, color: f.color }}>
-            <span className={styles.fileExt}>{f.ext}</span>
-          </div>
-          <span className={styles.fileLabel}>{f.name}</span>
-          <span className={styles.fileTimeAgo}>{f.timeAgo}</span>
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
-// ── Document Approvals ─────────────────────────────────────────────────────────
-const DocumentApprovals: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Document Approvals</h2>
-      <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
-    </div>
-    <div className={styles.approvalsList}>
-      {APPROVALS.map((a, i) => (
-        <div key={i} className={styles.approvalItem}>
-          <div className={styles.approvalIcon}>
-            <Ico d={IC.doc} size={16}/>
-          </div>
-          <div className={styles.approvalBody}>
-            <p className={styles.approvalName}>{a.name}</p>
-            <p className={styles.approvalRequester}>Requested by {a.requestedBy} • {a.date}</p>
-          </div>
-          <span className={styles.approvalStatus} style={{ color: a.statusColor, borderColor: a.statusColor }}>
-            {a.status}
-          </span>
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
-// ── Storage Overview ───────────────────────────────────────────────────────────
-const StorageOverview: React.FC = () => (
-  <div className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h2 className={styles.cardTitle}>Storage Overview</h2>
-      <button className={styles.viewAllBtn}>View Details <Ico d={IC.chevRight} size={11}/></button>
-    </div>
-    <div className={styles.storageBody}>
-      <div className={styles.storageUsedRow}>
-        <span className={styles.storageUsedLabel}>Used Storage</span>
-        <span className={styles.storageUsedValue}>245.6 GB <span className={styles.storageTotal}>/ 1 TB</span></span>
-      </div>
-      <div className={styles.storageBar}>
-        <div className={styles.storageBarFill} style={{ width: '24%' }}/>
-      </div>
-      <p className={styles.storagePct}>24% used</p>
-      <div className={styles.storageDocCount}>
-        <span className={styles.storageDocNum}>12,458</span>
-        <span className={styles.storageDocLabel}>Total Documents</span>
-      </div>
-    </div>
-  </div>
-);
-
-// ── Root ───────────────────────────────────────────────────────────────────────
-const NexopsDms: React.FC = () => (
-  <div className={styles.root}>
-    <div className={styles.bodyRow}>
-      <div className={styles.mainContent}>
-        <HeroBanner/>
-        <StatsRow/>
-        <div className={styles.contentGrid}>
-          <div className={styles.leftCol}><DocumentRepositories/></div>
-          <div className={styles.midCol}><RecentDocuments/></div>
-          <div className={styles.rightCol}>
-            <QuickActions/>
-            <FiltersPanel/>
-          </div>
-        </div>
-        <div className={styles.bottomGrid}>
-          <div className={styles.bottomLeft}><RecentlyAccessed/></div>
-          <div className={styles.bottomMid}><DocumentApprovals/></div>
-          <div className={styles.bottomRight}><StorageOverview/></div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
 
 export default NexopsDms;

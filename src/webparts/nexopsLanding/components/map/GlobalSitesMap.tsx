@@ -1,15 +1,11 @@
 import * as React from 'react';
-import WorldMap, { DataItem } from 'react-svg-worldmap';
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { MapContainer, GeoJSON, Marker, Tooltip, useMap } from 'react-leaflet';
 import styles from '../NexopsLanding.module.scss';
 import { ISitePin, ICountryMapEntry, SiteCategory } from '../../services/dcPortfolioService';
-import {
-  computeMapFitView,
-  emptyOverlayBox,
-  IMapOverlayBox,
-  latLngToMapGroupCoords,
-  WORLD_MAP_BASE_WIDTH,
-  WORLD_MAP_TRANSLATE_Y,
-} from './worldMapProjection';
+import { COUNTRY_VIEW_BOUNDS } from './worldMapProjection';
+import { WORLD_COUNTRIES_GEOJSON } from './worldCountriesGeo';
 
 const PIN_COLORS = {
   operating: '#27AE60',
@@ -17,20 +13,6 @@ const PIN_COLORS = {
   future: '#0050E2',
   default: '#70DB4D',
 };
-
-/** Teardrop map pin — tip at (0,0), head above (reference: classic location marker). */
-const PIN_HEAD_Y = -6.4;
-const PIN_PATH = [
-  `M 0,0`,
-  `L -3,-4.5`,
-  `Q -4.2,-5.5 -4.2,-7.6`,
-  `A 4.2,4.2 0 1,1 4.2,-7.6`,
-  `Q 4.2,-5.5 3,-4.5`,
-  `Z`,
-].join(' ');
-const PIN_HOLE_R = 1.65;
-/** Screen pin size ≈ pathHeight × this × (stageWidth / 960); independent of map fit zoom. */
-const PIN_VISUAL_SCALE = 3.6;
 
 export interface IGlobalSitesMapProps {
   sitePins: ISitePin[];
@@ -50,118 +32,59 @@ export const getSitePinColor = (category: SiteCategory): string => {
 /** @deprecated Use getSitePinColor */
 export const getCityPinColor = (pin: ISitePin): string => getSitePinColor(pin.category);
 
-const PinTooltip: React.FC<{ dcName: string }> = ({ dcName }) => (
-  <div className={styles.mapPinTooltip} role="tooltip">
-    <p className={styles.mapPinTooltipTitleOnly}>{dcName}</p>
-  </div>
-);
-
-/** Track container width — WorldMap `responsive` caps at 75% viewport and leaves gaps on large screens. */
-const useStageWidth = (stageRef: React.RefObject<HTMLDivElement>): number => {
-  const [width, setWidth] = React.useState(0);
-
-  React.useLayoutEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return undefined;
-
-    const measure = (): void => {
-      const w = Math.floor(stage.clientWidth);
-      if (w > 0) setWidth(w);
-    };
-
-    measure();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(measure);
-      ro.observe(stage);
-      return () => ro.disconnect();
-    }
-
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [stageRef]);
-
-  return width;
+// Classic teardrop "place" marker (same glyph used elsewhere in this app for location icons) —
+// rendered as a small standalone SVG for Leaflet's divIcon, so pins keep their current look.
+const PIN_GLYPH_PATH = 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z';
+const pinIconCache: Record<string, L.DivIcon> = {};
+const buildPinIcon = (color: string): L.DivIcon => {
+  if (!pinIconCache[color]) {
+    pinIconCache[color] = L.divIcon({
+      className: styles.leafletPinIcon,
+      html: `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="${PIN_GLYPH_PATH}" fill="${color}" stroke="#ffffff" stroke-width="1.1"/>
+        <circle cx="12" cy="9" r="2.6" fill="#ffffff"/>
+      </svg>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 22],
+    });
+  }
+  return pinIconCache[color];
 };
 
-const useMapOverlayBox = (
-  zoomLayerRef: React.RefObject<HTMLDivElement>,
-  stageWidth: number
-): IMapOverlayBox => {
-  const [box, setBox] = React.useState<IMapOverlayBox>(emptyOverlayBox());
+/** Flat, muted country fill — matches the previous plain gray world-outline look (no choropleth). */
+const countryStyle = (): L.PathOptions => ({
+  fillColor: '#CBD5E1',
+  fillOpacity: 1,
+  color: '#475569',
+  weight: 0.6,
+  opacity: 0.9,
+});
 
-  React.useLayoutEffect(() => {
-    const layer = zoomLayerRef.current;
-    if (!layer || stageWidth <= 0) return undefined;
+/** Zooms/pans to fit all site pins (or a single country's known bounds) — same framing logic as before. */
+const FitBounds: React.FC<{ pins: ISitePin[]; singleCountryIso?: string }> = ({ pins, singleCountryIso }) => {
+  const map = useMap();
 
-    const measure = (): void => {
-      const svg = layer.querySelector(`.${styles.worldMapInner} svg`) as SVGSVGElement | null;
-      if (!svg) return;
-
-      const svgRect = svg.getBoundingClientRect();
-      const svgWidth = svg.width.baseVal.value || svgRect.width;
-      const svgHeight = svg.height.baseVal.value || svgRect.height;
-      if (!svgWidth || !svgHeight || !svgRect.width || !svgRect.height) return;
-
-      setBox({
-        svgWidth,
-        svgHeight,
-        scale: svgWidth / WORLD_MAP_BASE_WIDTH,
-        offsetTop: 0,
-        offsetLeft: 0,
-        displayWidth: svgRect.width,
-        displayHeight: svgRect.height,
-      });
-    };
-
-    const rafId = requestAnimationFrame(measure);
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => requestAnimationFrame(measure));
-      ro.observe(layer);
-      const svg = layer.querySelector(`.${styles.worldMapInner} svg`);
-      if (svg) ro.observe(svg);
-      return () => {
-        cancelAnimationFrame(rafId);
-        ro.disconnect();
-      };
+  React.useEffect(() => {
+    const country = singleCountryIso ? COUNTRY_VIEW_BOUNDS[singleCountryIso.toUpperCase()] : undefined;
+    if (country) {
+      map.fitBounds(
+        [[country.minLat, country.minLng], [country.maxLat, country.maxLng]],
+        { padding: [24, 24] }
+      );
+      return;
     }
 
-    window.addEventListener('resize', measure);
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', measure);
-    };
-  }, [zoomLayerRef, stageWidth]);
+    const valid = pins.filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+    if (valid.length > 0) {
+      const bounds = L.latLngBounds(valid.map(p => [p.lat, p.lng] as [number, number]));
+      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 6 });
+      return;
+    }
 
-  return box;
-};
+    map.setView([20, 30], 2);
+  }, [map, pins, singleCountryIso]);
 
-const MapPinMarker: React.FC<{
-  pin: ISitePin;
-  color: string;
-  pinScale: number;
-  onHover: (pin: ISitePin | null) => void;
-}> = ({ pin, color, pinScale, onHover }) => {
-  const coords = latLngToMapGroupCoords(pin.lat, pin.lng);
-  if (!coords) return null;
-
-  return (
-    <g
-      transform={`translate(${coords.x}, ${coords.y}) scale(${pinScale})`}
-      className={styles.mapPinSvgMarker}
-      onMouseEnter={() => onHover(pin)}
-      onMouseLeave={() => onHover(null)}
-      onFocus={() => onHover(pin)}
-      onBlur={() => onHover(null)}
-      tabIndex={0}
-      role="img"
-      aria-label={pin.dcName}
-    >
-      <path d={PIN_PATH} fill={color} stroke="#ffffff" strokeWidth={0.9} strokeLinejoin="round" />
-      <circle cx={0} cy={PIN_HEAD_Y} r={PIN_HOLE_R} fill="#ffffff" />
-    </g>
-  );
+  return null;
 };
 
 /** One pin per data center at exact GPS; hover shows DC Name. */
@@ -172,77 +95,32 @@ const GlobalSitesMap: React.FC<IGlobalSitesMapProps> = ({
   className = '',
 }) => {
   const pins = sitePins.length > 0 ? sitePins : (cityPins || []);
-  const [hovered, setHovered] = React.useState<ISitePin | null>(null);
-  const stageRef = React.useRef<HTMLDivElement>(null);
-  const zoomLayerRef = React.useRef<HTMLDivElement>(null);
-  const stageWidth = useStageWidth(stageRef);
-  const overlay = useMapOverlayBox(zoomLayerRef, stageWidth);
-
   const singleCountryIso = countryMapData.length === 1 ? countryMapData[0].country : undefined;
-  const fitView = React.useMemo(
-    () => computeMapFitView(pins, stageWidth, singleCountryIso),
-    [pins, stageWidth, singleCountryIso]
-  );
-  const pinScale = React.useMemo(
-    () => (fitView ? (1 / fitView.scale) * PIN_VISUAL_SCALE : PIN_VISUAL_SCALE),
-    [fitView]
-  );
-
-  const worldData = React.useMemo((): DataItem<number>[] => [], []);
+  const validPins = React.useMemo(() => pins.filter(p => !isNaN(p.lat) && !isNaN(p.lng)), [pins]);
 
   return (
     <div className={`${styles.globalMapStack} ${className}`}>
-      <div className={styles.mapStage} ref={stageRef}>
-        <div
-          ref={zoomLayerRef}
-          className={styles.mapZoomLayer}
-          style={fitView ? {
-            transform: `translate(${fitView.translateX}px, ${fitView.translateY}px) scale(${fitView.scale})`,
-            transformOrigin: '0 0',
-          } : undefined}
+      <div className={styles.mapStage}>
+        <MapContainer
+          className={styles.leafletContainer}
+          center={[20, 30]}
+          zoom={2}
+          minZoom={1}
+          maxBounds={[[-85, -180], [85, 180]]}
+          maxBoundsViscosity={1.0}
+          scrollWheelZoom={false}
         >
-          {stageWidth > 0 && (
-            <WorldMap
-              data={worldData}
-              size={stageWidth}
-              color="#27AE60"
-              backgroundColor="#EEF2F8"
-              borderColor="#475569"
-              strokeOpacity={0.85}
-              richInteraction={false}
-              containerClassName={styles.worldMapInner}
-              regionClassName={styles.worldMapRegion}
-              styleFunction={() => ({
-                fill: '#CBD5E1',
-                stroke: '#475569',
-                strokeWidth: 0.6,
-                strokeOpacity: 0.9,
-              })}
-            />
-          )}
-          {overlay.scale > 0 && overlay.displayWidth > 0 && (
-            <svg
-              className={styles.mapPinSvg}
-              viewBox={`0 0 ${overlay.svgWidth} ${overlay.svgHeight}`}
-              preserveAspectRatio="xMidYMid meet"
-              aria-hidden={pins.length === 0}
-            >
-              <g transform={`scale(${overlay.scale}) translate(0, ${WORLD_MAP_TRANSLATE_Y})`}>
-                {pins.map(pin => (
-                  <MapPinMarker
-                    key={pin.key}
-                    pin={pin}
-                    color={getSitePinColor(pin.category)}
-                    pinScale={pinScale}
-                    onHover={setHovered}
-                  />
-                ))}
-              </g>
-            </svg>
-          )}
-        </div>
+          <GeoJSON data={WORLD_COUNTRIES_GEOJSON} style={countryStyle} />
+          {validPins.map(pin => (
+            <Marker key={pin.key} position={[pin.lat, pin.lng]} icon={buildPinIcon(getSitePinColor(pin.category))}>
+              <Tooltip direction="top" offset={[0, -20]} className={styles.leafletTooltip}>
+                {pin.dcName}
+              </Tooltip>
+            </Marker>
+          ))}
+          <FitBounds pins={validPins} singleCountryIso={singleCountryIso} />
+        </MapContainer>
       </div>
-      {hovered && <PinTooltip dcName={hovered.dcName} />}
     </div>
   );
 };
