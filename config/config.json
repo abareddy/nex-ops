@@ -10,6 +10,14 @@
         }
       ]
     },
+    "nexops-nav-application-customizer": {
+      "components": [
+        {
+          "entrypoint": "./lib/extensions/nexopsNav/NexopsNavApplicationCustomizer.js",
+          "manifest": "./src/extensions/nexopsNav/NexopsNavApplicationCustomizer.manifest.json"
+        }
+      ]
+    },
     "nexops-landing-web-part": {
       "components": [
         {
@@ -22,6 +30,8 @@
   "externals": {},
   "localizedResources": {
     "NexopsDmsWebPartStrings": "lib/webparts/nexopsDms/loc/{locale}.js",
-    "NexopsLandingWebPartStrings": "lib/webparts/nexopsLanding/loc/{locale}.js"
+    "NexopsNavApplicationCustomizerStrings": "lib/extensions/nexopsNav/loc/{locale}.js",
+    "NexopsLandingWebPartStrings": "lib/webparts/nexopsLanding/loc/{locale}.js",
+    "PropertyControlStrings": "node_modules/@pnp/spfx-property-controls/lib/loc/{locale}.js"
   }
 }

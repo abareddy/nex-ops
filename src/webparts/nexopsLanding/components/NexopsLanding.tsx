@@ -10,6 +10,7 @@ import {
   ICountryMapEntry,
   IDcPortfolioMapData,
   IGlobalMapStats,
+  SiteCategory,
 } from '../services/dcPortfolioService';
 
 // ── Props (property pane is the bible) ────────────────────────────────────
@@ -87,33 +88,35 @@ const DEFAULT_QUICK_LINKS: IQuickLinkConfig[] = [
 ];
 
 const KEY_HIGHLIGHTS = [
-  { value:'1.56',  unit:'',     label:'PUE Efficiency',  sub:'Target: < 1.60',   spark:[1.6,1.58,1.57,1.56,1.55,1.56],       color:'#70DB4D' },
-  { value:'99.99', unit:'%',    label:'Uptime',          sub:'Target: > 99.95%', spark:[99.90,99.95,99.99,99.98,99.99,99.99], color:'#70DB4D' },
-  { value:'68',    unit:'%',    label:'Active Capacity', sub:'vs last month',    spark:[62,64,65,67,68,68],                   color:'#F59E0B' },
-  { value:'2.45',  unit:' GWh', label:'Energy Usage',   sub:'vs last month',    spark:[2.5,2.48,2.47,2.46,2.45,2.45],        color:'#F59E0B' },
-  { value:'98',    unit:'%',    label:'Safety Index',   sub:'Target: > 95%',    spark:[95,96,97,97,98,98],                   color:'#70DB4D' },
+  { value:'0', unit:'',     label:'PUE Efficiency',  sub:'Target: < 1.60'   },
+  { value:'0', unit:'%',    label:'Uptime',          sub:'Target: > 99.95%' },
+  { value:'0', unit:'%',    label:'Active Capacity', sub:'vs last month'    },
+  { value:'0', unit:' GWh', label:'Energy Usage',    sub:'vs last month'    },
+  { value:'0', unit:'%',    label:'Safety Index',    sub:'Target: > 95%'    },
 ];
 
-const FP_CARDS = [
-  { city:'Dubai',   country:'UAE',    dcName:'DXB-1 Data Center', status:'OPERATIONAL',        type:'op',    metric:'Active Capacity 82%'     },
-  { city:'Muscat',  country:'Oman',   dcName:'MCT-1 Data Center', status:'OPERATIONAL',        type:'op',    metric:'Active Capacity 75%'     },
-  { city:'Riyadh',  country:'KSA',    dcName:'RUH-1 Data Center', status:'UNDER CONSTRUCTION', type:'under', metric:'Est. Completion Q4 2025' },
-  { city:'Istanbul',country:'Turkey', dcName:'IST-1 Data Center', status:'FUTURE SITE',        type:'future',metric:'Planned'                 },
-];
-const FP_STATUS_CLASS: Record<string,string> = { op:'fpStatusOp', under:'fpStatusUnder', future:'fpStatusFuture' };
-const FP_METRIC_CLASS: Record<string,string> = { op:'fpMetricGreen', under:'fpMetricAmber', future:'fpMetricBlue' };
-const FP_CARD_BG: Record<string,string> = {
-  Dubai   :'linear-gradient(160deg,#1a3a5c 0%,#0d2240 40%,#162848 70%,#0a1e36 100%)',
-  Muscat  :'linear-gradient(160deg,#1a3020 0%,#0d3828 40%,#14402e 70%,#0a2820 100%)',
-  Riyadh  :'linear-gradient(160deg,#2a1a3a 0%,#1a0a28 40%,#22103a 70%,#180820 100%)',
-  Istanbul:'linear-gradient(160deg,#0a1628 0%,#162230 40%,#0d1828 70%,#091420 100%)',
+const FP_STATUS_LABEL: Record<SiteCategory, string> = {
+  operating   : 'OPERATIONAL',
+  construction: 'UNDER CONSTRUCTION',
+  future      : 'FUTURE SITE',
+  excluded    : '',
 };
+const FP_TYPE_BY_CATEGORY: Record<SiteCategory, string> = {
+  operating: 'op', construction: 'under', future: 'future', excluded: '',
+};
+const FP_STATUS_CLASS: Record<string,string> = { op:'fpStatusOp', under:'fpStatusUnder', future:'fpStatusFuture' };
+const FP_CARD_GRADIENTS = [
+  'linear-gradient(160deg,#1a3a5c 0%,#0d2240 40%,#162848 70%,#0a1e36 100%)',
+  'linear-gradient(160deg,#1a3020 0%,#0d3828 40%,#14402e 70%,#0a2820 100%)',
+  'linear-gradient(160deg,#2a1a3a 0%,#1a0a28 40%,#22103a 70%,#180820 100%)',
+  'linear-gradient(160deg,#0a1628 0%,#162230 40%,#0d1828 70%,#091420 100%)',
+];
 
 const OP_SNAPSHOT = [
-  { label:'Sites Online',     value:'12', trend:'100%', trendDir:'neutral', sub:'All systems operational' },
-  { label:'Active Incidents', value:'3',  trend:'-25%', trendDir:'good',    sub:'vs last 7 days'          },
-  { label:'Open Tasks',       value:'32', trend:'-10%', trendDir:'good',    sub:'vs last 7 days'          },
-  { label:'Work Orders',      value:'18', trend:'+5%',  trendDir:'warn',    sub:'vs last 7 days'          },
+  { label:'Sites Online',     value:'0', trend:'100%', trendDir:'neutral', sub:'All systems operational' },
+  { label:'Active Incidents', value:'0', trend:'-25%', trendDir:'good',    sub:'vs last 7 days'          },
+  { label:'Open Tasks',       value:'0', trend:'-10%', trendDir:'good',    sub:'vs last 7 days'          },
+  { label:'Work Orders',      value:'0', trend:'+5%',  trendDir:'warn',    sub:'vs last 7 days'          },
 ];
 const SNAP_ICON_COLOR: Record<string,string> = {
   'Sites Online':'#70DB4D','Active Incidents':'#E53935','Open Tasks':'#0050E2','Work Orders':'#F59E0B',
@@ -328,22 +331,6 @@ const NAV_BADGES: Record<string,string> = { action:'12' };
 
 // ── Khazna Logo ────────────────────────────────────────────────────────────
 
-// ── Sparkline ──────────────────────────────────────────────────────────────
-const Sparkline = ({ values, color = '#70DB4D' }: { values: number[]; color?: string }) => {
-  const mn = Math.min(...values), mx = Math.max(...values), rng = mx - mn || 1;
-  const W = 60, H = 28;
-  const pts = values.map((v,i) => {
-    const x = (i / (values.length-1)) * W;
-    const y = H - 2 - ((v - mn) / rng) * (H - 6);
-    return x.toFixed(1) + ',' + y.toFixed(1);
-  }).join(' ');
-  return (
-    <svg width={W} height={H} className={styles.sparkline} aria-hidden="true">
-      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"/>
-    </svg>
-  );
-};
-
 // ── "Under Construction" popup — styled like SP blank page ────────────────
 const UnderConstructionModal = ({ open, onClose }: { open: boolean; onClose: ()=>void }) => {
   if (!open) return null;
@@ -470,8 +457,8 @@ const MapModal = ({
 };
 
 // ── Card ───────────────────────────────────────────────────────────────────
-const Card = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <div className={`${styles.card} ${className}`}>{children}</div>
+const Card = ({ children, className = '', style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) => (
+  <div className={`${styles.card} ${className}`} style={style}>{children}</div>
 );
 const CardHeader = ({ title, link, onLinkClick }: { title:string; link?:string; onLinkClick?:()=>void }) => (
   <div className={styles.cardHeader}>
@@ -665,7 +652,6 @@ const KeyHighlights = () => (
           <p className={styles.hlValue}>{kh.value}<span className={styles.hlUnit}>{kh.unit}</span></p>
           <p className={styles.hlLabel}>{kh.label}</p>
           <p className={styles.hlCardSub}>{kh.sub}</p>
-          <Sparkline values={kh.spark} color={kh.color}/>
         </div>
       ))}
     </div>
@@ -728,7 +714,7 @@ const NexOpsNews = ({ context, viewAllNewsUrl, onUnconfigured }: { context:WebPa
 
 // ── Operational Snapshot ───────────────────────────────────────────────────
 const OperationalSnapshot = ({ dashboardUrl, onUnconfigured }: { dashboardUrl:string; onUnconfigured:()=>void }) => (
-  <Card>
+  <Card className={styles.snapCardOuter}>
     <div className={styles.snapHeader}>
       <h2 className={styles.cardTitle}>Operational Snapshot</h2>
       <button className={styles.snapDropdown} onClick={onUnconfigured}>All Sites <Icon d={IC.chevDown} size={13}/></button>
@@ -738,7 +724,7 @@ const OperationalSnapshot = ({ dashboardUrl, onUnconfigured }: { dashboardUrl:st
         <div key={i} className={styles.snapCard}>
           <div className={styles.snapCardIconRow}>
             <span style={{color:SNAP_ICON_COLOR[s.label]||'#646982',display:'flex'}}>
-              <Icon d={i===0?IC.globe:i===1?IC.action:i===2?IC.tasks:IC.reports} size={20}/>
+              <Icon d={i===0?IC.globe:i===1?IC.action:i===2?IC.tasks:IC.reports} size={14}/>
             </span>
             <p className={styles.snapCardMetric}>{s.label}</p>
           </div>
@@ -820,11 +806,25 @@ const RequestPortal = ({ requestPortalUrl, onUnconfigured }: { requestPortalUrl:
 );
 
 // ── Global Footprint ───────────────────────────────────────────────────────
-const GlobalFootprint = ({ onUnconfigured }: { onUnconfigured:()=>void }) => {
+const GlobalFootprint = ({ sitePins, loading, onUnconfigured }: { sitePins:ISitePin[]; loading:boolean; onUnconfigured:()=>void }) => {
   const fpRef = React.useRef<HTMLDivElement>(null);
   const scrollFp = (dir:'left'|'right') => {
     if (fpRef.current) fpRef.current.scrollBy({left:dir==='right'?200:-200,behavior:'smooth'});
   };
+
+  // Same site data (and same operating/under-construction/future classification) as the Global Sites Overview map.
+  const cards = sitePins
+    .filter(p => p.category !== 'excluded')
+    .map((p,i) => ({
+      key   : p.key,
+      city  : p.city || p.dcName,
+      country: p.country,
+      dcName: p.dcName,
+      status: FP_STATUS_LABEL[p.category],
+      type  : FP_TYPE_BY_CATEGORY[p.category],
+      bg    : FP_CARD_GRADIENTS[i % FP_CARD_GRADIENTS.length],
+    }));
+
   return (
     <div className={styles.fpSection}>
       <div className={styles.fpSectionLeft}>
@@ -834,16 +834,21 @@ const GlobalFootprint = ({ onUnconfigured }: { onUnconfigured:()=>void }) => {
       </div>
       <button className={styles.fpCarouselBtn} aria-label="Previous" onClick={()=>scrollFp('left')}><Icon d={IC.arrowL} size={16}/></button>
       <div className={styles.fpSectionCards} ref={fpRef}>
-        {FP_CARDS.map((c,i) => (
-          <div key={i} className={styles.fpSiteCard} style={{background:FP_CARD_BG[c.city]}} onClick={onUnconfigured}>
-            <span className={`${styles.fpStatusBadge} ${(styles as Record<string,string>)[FP_STATUS_CLASS[c.type]]}`}>{c.status}</span>
-            <div className={styles.fpCardContent}>
-              <p className={styles.fpCity}>{c.city}, <span className={styles.fpCountry}>{c.country}</span></p>
-              <p className={styles.fpDcName}>{c.dcName}</p>
-              <p className={`${styles.fpMetric} ${(styles as Record<string,string>)[FP_METRIC_CLASS[c.type]]}`}>{c.metric}</p>
+        {loading ? (
+          <p style={{fontSize:12,color:'rgba(255,255,255,0.6)',padding:'16px 0'}}>Loading...</p>
+        ) : cards.length === 0 ? (
+          <p style={{fontSize:12,color:'rgba(255,255,255,0.6)',padding:'16px 0',fontStyle:'italic'}}>No sites yet.</p>
+        ) : (
+          cards.map((c) => (
+            <div key={c.key} className={styles.fpSiteCard} style={{background:c.bg}} onClick={onUnconfigured}>
+              <span className={`${styles.fpStatusBadge} ${(styles as Record<string,string>)[FP_STATUS_CLASS[c.type]]}`}>{c.status}</span>
+              <div className={styles.fpCardContent}>
+                <p className={styles.fpCity}>{c.city}, <span className={styles.fpCountry}>{c.country}</span></p>
+                <p className={styles.fpDcName}>{c.dcName}</p>
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
       <button className={styles.fpCarouselBtn} aria-label="Next" onClick={()=>scrollFp('right')}><Icon d={IC.arrowR} size={16}/></button>
     </div>
@@ -875,50 +880,52 @@ const HomeDashboard = ({
   context, heroTitle, heroSubtitle, heroBtn1Label, heroBtn1Url, heroBtn2Label,
   exploreSitesUrl, requestPortalUrl, dashboardUrl, viewAllNewsUrl, viewAllEventsUrl,
   sitePins, countryMapData, globalStats, mapLoading, onViewMap, onUnconfigured,
-}: IHomeDashboardProps) => (
-  <>
-    <div className={styles.colsRow}>
-      <div className={styles.leftMidWrapper}>
-        <div className={styles.heroRow}>
-          <HeroBanner
-            heroTitle={heroTitle} heroSubtitle={heroSubtitle}
-            heroBtn1Label={heroBtn1Label} heroBtn1Url={heroBtn1Url}
-            heroBtn2Label={heroBtn2Label} exploreSitesUrl={exploreSitesUrl}
-            onUnconfigured={onUnconfigured}
-          />
-          <AnnouncementsPanel context={context} onUnconfigured={onUnconfigured} />
-        </div>
-        <div className={styles.leftMidCols}>
-          <div className={styles.leftCol}>
-            <div className={styles.colPad}>
-              <GlobalSitesCard
-                sitePins={sitePins}
-                countryMapData={countryMapData}
-                globalStats={globalStats}
-                loading={mapLoading}
-                onViewMap={onViewMap}
-              />
-              <KeyHighlights />
+}: IHomeDashboardProps) => {
+  return (
+    <>
+      <div className={styles.colsRow}>
+        <div className={styles.leftMidWrapper}>
+          <div className={styles.heroRow}>
+            <HeroBanner
+              heroTitle={heroTitle} heroSubtitle={heroSubtitle}
+              heroBtn1Label={heroBtn1Label} heroBtn1Url={heroBtn1Url}
+              heroBtn2Label={heroBtn2Label} exploreSitesUrl={exploreSitesUrl}
+              onUnconfigured={onUnconfigured}
+            />
+            <AnnouncementsPanel context={context} onUnconfigured={onUnconfigured} />
+          </div>
+          <div className={styles.leftMidCols}>
+            <div className={styles.leftCol}>
+              <div className={styles.colPad}>
+                <GlobalSitesCard
+                  sitePins={sitePins}
+                  countryMapData={countryMapData}
+                  globalStats={globalStats}
+                  loading={mapLoading}
+                  onViewMap={onViewMap}
+                />
+                <KeyHighlights />
+              </div>
+            </div>
+            <div className={styles.midCol}>
+              <div className={styles.colPad}>
+                <NexOpsNews context={context} viewAllNewsUrl={viewAllNewsUrl} onUnconfigured={onUnconfigured} />
+              </div>
             </div>
           </div>
-          <div className={styles.midCol}>
-            <div className={styles.colPad}>
-              <NexOpsNews context={context} viewAllNewsUrl={viewAllNewsUrl} onUnconfigured={onUnconfigured} />
-            </div>
+        </div>
+        <div className={styles.rightCol}>
+          <div className={styles.colPad}>
+            <OperationalSnapshot dashboardUrl={dashboardUrl} onUnconfigured={onUnconfigured} />
+            <UpcomingEvents context={context} viewAllEventsUrl={viewAllEventsUrl} onUnconfigured={onUnconfigured} />
+            <RequestPortal requestPortalUrl={requestPortalUrl} onUnconfigured={onUnconfigured} />
           </div>
         </div>
       </div>
-      <div className={styles.rightCol}>
-        <div className={styles.colPad}>
-          <OperationalSnapshot dashboardUrl={dashboardUrl} onUnconfigured={onUnconfigured} />
-          <UpcomingEvents context={context} viewAllEventsUrl={viewAllEventsUrl} onUnconfigured={onUnconfigured} />
-          <RequestPortal requestPortalUrl={requestPortalUrl} onUnconfigured={onUnconfigured} />
-        </div>
-      </div>
-    </div>
-    <GlobalFootprint onUnconfigured={onUnconfigured} />
-  </>
-);
+      <GlobalFootprint sitePins={sitePins} loading={mapLoading} onUnconfigured={onUnconfigured} />
+    </>
+  );
+};
 
 // ══════════════════════════════════════════════════════════════════════════
 // ROOT
@@ -1072,13 +1079,6 @@ const NexopsLanding: React.FC<INexopsLandingProps> = (props) => {
           />
         </div>
       </div>
-      <footer className={styles.footer}>
-        <span className={styles.footerLeft}>© {new Date().getFullYear()} Khazna Data Centers · NexOps Intranet</span>
-        <div className={styles.footerRight}>
-          <button type="button" className={styles.footerLink} onClick={goHome}>Site Overview</button>
-          <button type="button" className={styles.footerLink} onClick={uc}>Help</button>
-        </div>
-      </footer>
       <MapModal
         open={mapOpen}
         onClose={() => setMapOpen(false)}

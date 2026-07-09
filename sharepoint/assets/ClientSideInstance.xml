@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Elements xmlns="http://schemas.microsoft.com/sharepoint/">
+    <ClientSideComponentInstance
+        Title="NexopsNav"
+        Location="ClientSideExtension.ApplicationCustomizer"
+        ComponentId="f86c2c1e-e99b-4ee8-b6e6-bcb8c36c8eea"
+        Properties="{&quot;testMessage&quot;:&quot;Test message&quot;}">
+    </ClientSideComponentInstance>
+</Elements>
