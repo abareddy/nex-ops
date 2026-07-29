@@ -32,6 +32,29 @@ const spGet = async (context: WebPartContext, siteAbsoluteUrl: string, relativeA
   return res.json();
 };
 
+// ── Write counterpart to spGet — same "target site explicit" shape, used by recordFileAccess.
+const spPost = async (
+  context: WebPartContext,
+  siteAbsoluteUrl: string,
+  relativeApiUrl: string,
+  body: Record<string, unknown>,
+  extraHeaders: Record<string, string> = {}
+): Promise<void> => {
+  const url = `${siteAbsoluteUrl}/_api/${relativeApiUrl}`;
+  const res: SPHttpClientResponse = await context.spHttpClient.post(url, SPHttpClient.configurations.v1, {
+    headers: {
+      Accept: "application/json;odata=nometadata",
+      "Content-Type": "application/json;odata=nometadata",
+      "odata-version": "",
+      ...extraHeaders,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(`REST write failed (${res.status}): ${url}`);
+  }
+};
+
 // ── Display helpers (mirrors Dms.tsx) ──────────────────────────────────────────
 export const getDisplayName = (value: string): string => {
   if (!value) return value;
@@ -385,11 +408,77 @@ export const getLibraryHierarchy = async (context: WebPartContext, siteUrl: stri
       context,
       siteUrl,
       `web/GetFolderByServerRelativePath(decodedurl='${encodedUrl}')/Files?` +
-        `$select=Name,ServerRelativeUrl,Length,TimeLastModified,ListItemAllFields/BU,ListItemAllFields/FU,ListItemAllFields/GUID0` +
+        `$select=Name,ServerRelativeUrl,Length,TimeCreated,TimeLastModified,ListItemAllFields/BU,ListItemAllFields/FU,ListItemAllFields/GUID0` +
         `&$expand=ListItemAllFields`
     ),
   ]);
   return { folders: foldersData?.value || [], files: filesData?.value || [] };
+};
+
+// ── Signed-in user's Data Center — same "DataCenter" list / MultiChoice field the NexOps
+// landing page and nav bar read (Title="DataCenter", person field "NexopsUser"), which lives on
+// the CURRENT running site (not siteUrl — that's specifically where the DMS's own libraries,
+// ApproverList and RequestList live, e.g. Corporate-Dev, a different site than user-DC
+// assignments are tracked on).
+export const fetchUserDataCenterCode = async (context: WebPartContext): Promise<string> => {
+  try {
+    const runningSiteUrl = context.pageContext.web.absoluteUrl;
+    const data = await spGet(
+      context,
+      runningSiteUrl,
+      `web/lists/getbytitle('DataCenter')/items?$select=DataCenter,NexopsUser/EMail&$expand=NexopsUser&$top=200`
+    );
+    const rows: { DataCenter?: unknown; NexopsUser?: { EMail?: string } }[] = data?.value || [];
+    const myEmail = (context.pageContext.user.email || context.pageContext.user.loginName || "").toLowerCase();
+    const mine = rows.filter((r) => (r.NexopsUser?.EMail || "").toLowerCase() === myEmail);
+    if (mine.length === 0) return "";
+
+    const raw = mine[0].DataCenter;
+    const values: string[] = Array.isArray(raw)
+      ? (raw as string[])
+      : raw && typeof raw === "object" && Array.isArray((raw as { results?: unknown[] }).results)
+      ? ((raw as { results: string[] }).results)
+      : typeof raw === "string" && raw
+      ? [raw]
+      : [];
+    if (values.length === 0) return "";
+
+    const dashIdx = values[0].indexOf("-");
+    return (dashIdx > -1 ? values[0].slice(0, dashIdx) : values[0]).trim();
+  } catch (err) {
+    console.warn("⚠️ Could not fetch user's Data Center", err);
+    return "";
+  }
+};
+
+// ── FU → Document Owner (Process Owner) lookup — ApproverList already maps each Functional
+// Unit to its ProcessOwner for the approval-chain logic above; this reuses that same list to
+// answer a different question ("who owns documents for this FU?") for the repository filters,
+// without touching the approval-chain functions themselves.
+export const fetchFuOwnerMap = async (context: WebPartContext, siteUrl: string): Promise<Record<string, string>> => {
+  try {
+    const data = await spGet(
+      context,
+      siteUrl,
+      "web/lists/getbytitle('ApproverList')/items?$select=Department,ProcessOwner/Title,ProcessOwner/EMail&$expand=ProcessOwner&$top=5000"
+    );
+    const items: any[] = data?.value || [];
+    const map: Record<string, string> = {};
+    items.forEach((item) => {
+      const owners = item.ProcessOwner || [];
+      const ownerName = owners.length > 0 ? (owners[0].Title || owners[0].EMail || '') : '';
+      if (!ownerName) return;
+      const rowFUs = Array.isArray(item.Department) ? item.Department : [item.Department];
+      rowFUs.forEach((fu: string) => {
+        const display = getDisplayName(fu || '');
+        if (display && !map[display]) map[display] = ownerName;
+      });
+    });
+    return map;
+  } catch (err) {
+    console.warn('⚠️ Could not build FU→Owner map from ApproverList', err);
+    return {};
+  }
 };
 
 // ── Favorites — now targets siteUrl ────────────────────────────────────────────
@@ -410,15 +499,107 @@ export const getMyFavoritesCount = async (context: WebPartContext, siteUrl: stri
   }
 };
 
-// ── Recently accessed via Graph Insights — /me/ is always tenant/user-scoped,
-// not site-scoped, so this one is unaffected by the siteUrl issue. Unchanged.
-export const getRecentlyAccessed = async (context: WebPartContext, top = 5) => {
+// ── Recently accessed — own tracking list instead of Microsoft Graph Insights ─────────────
+// /me/insights/used was tenant-wide (not DMS-specific), gated behind a Graph permission that
+// wasn't reliably approved, and had no access-count concept at all. DmsRecentAccess is a plain
+// SharePoint list with one row per (user, file) — AccessCount/LastAccessed upserted on every
+// open — covering all three DMS libraries (Active/Redline/Archive), tagged via LibraryKey.
+//
+// Expected list schema (create this list on the DMS site, `siteUrl`):
+//   Title       (Text)     — composite key "<user email lowercased>|<file ServerRelativeUrl>"
+//   UserEmail   (Text)
+//   FileUrl     (Text)     — the file's ServerRelativeUrl
+//   FileName    (Text)
+//   LibraryKey  (Text)     — 'Active' | 'Redline' | 'Archive'
+//   AccessCount (Number)
+//   LastAccessed(DateTime)
+const RECENT_ACCESS_LIST = "DmsRecentAccess";
+
+export interface IRecentAccessEntry {
+  fileUrl: string;
+  fileName: string;
+  libraryKey: string;
+  accessCount: number;
+  lastAccessed: string;
+}
+
+const currentUserEmail = (context: WebPartContext): string =>
+  (context.pageContext.user.email || context.pageContext.user.loginName || "").toLowerCase();
+
+/** Fire-and-forget: call this wherever a user actually opens a file (main table, recently
+ * accessed card, "View All" modal — anywhere a document link is clicked). Never throws —
+ * a failure here should never block the user from opening the document. */
+export const recordFileAccess = async (
+  context: WebPartContext,
+  siteUrl: string,
+  libraryKey: string,
+  fileUrl: string,
+  fileName: string
+): Promise<void> => {
   try {
-    const client = await context.msGraphClientFactory.getClient("3");
-    const res = await client.api("/me/insights/used").top(top).get();
-    return res.value || [];
+    const userEmail = currentUserEmail(context);
+    if (!userEmail || !fileUrl) return;
+    const key = `${userEmail}|${fileUrl}`.toLowerCase().replace(/'/g, "''");
+    const nowIso = new Date().toISOString();
+
+    const existing = await spGet(
+      context,
+      siteUrl,
+      `web/lists/getbytitle('${RECENT_ACCESS_LIST}')/items?$select=Id,AccessCount&$filter=Title eq '${key}'&$top=1`
+    );
+    const match = (existing?.value || [])[0];
+
+    if (match) {
+      await spPost(
+        context,
+        siteUrl,
+        `web/lists/getbytitle('${RECENT_ACCESS_LIST}')/items(${match.Id})`,
+        { AccessCount: (match.AccessCount || 0) + 1, LastAccessed: nowIso },
+        { "IF-MATCH": "*", "X-HTTP-Method": "MERGE" }
+      );
+    } else {
+      await spPost(context, siteUrl, `web/lists/getbytitle('${RECENT_ACCESS_LIST}')/items`, {
+        Title: `${userEmail}|${fileUrl}`.toLowerCase(),
+        UserEmail: userEmail,
+        FileUrl: fileUrl,
+        FileName: fileName,
+        LibraryKey: libraryKey,
+        AccessCount: 1,
+        LastAccessed: nowIso,
+      });
+    }
   } catch (err) {
-    console.warn("⚠️ Graph insights unavailable — check Sites.Read.All permission is approved", err);
+    console.warn("⚠️ Could not record file access", err);
+  }
+};
+
+/** Current user's most recently accessed files, across all three DMS libraries, most recent
+ * first — reads DmsRecentAccess directly instead of going through Graph. */
+export const getRecentlyAccessed = async (
+  context: WebPartContext,
+  siteUrl: string,
+  top = 5
+): Promise<IRecentAccessEntry[]> => {
+  try {
+    const userEmail = currentUserEmail(context);
+    if (!userEmail) return [];
+    const data = await spGet(
+      context,
+      siteUrl,
+      `web/lists/getbytitle('${RECENT_ACCESS_LIST}')/items?` +
+        "$select=FileUrl,FileName,LibraryKey,AccessCount,LastAccessed" +
+        `&$filter=UserEmail eq '${userEmail.replace(/'/g, "''")}'&$orderby=LastAccessed desc&$top=${top}`
+    );
+    const rows: any[] = data?.value || [];
+    return rows.map((r) => ({
+      fileUrl: r.FileUrl || "",
+      fileName: r.FileName || "",
+      libraryKey: r.LibraryKey || "",
+      accessCount: typeof r.AccessCount === "number" ? r.AccessCount : 0,
+      lastAccessed: r.LastAccessed || "",
+    }));
+  } catch (err) {
+    console.warn("⚠️ Could not load recently accessed files", err);
     return [];
   }
 };

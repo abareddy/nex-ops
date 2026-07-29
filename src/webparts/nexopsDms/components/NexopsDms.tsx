@@ -7,8 +7,12 @@ import {
   getLibraryHierarchy,
   getMyFavoritesCount,
   getRecentlyAccessed,
+  recordFileAccess,
+  IRecentAccessEntry,
   fetchUserApproverContext,
   fetchMyPendingApprovals,
+  fetchFuOwnerMap,
+  fetchUserDataCenterCode,
   getDisplayName,
   ILibraryConfig,
 } from '../services/DmsSharedService';
@@ -19,7 +23,7 @@ export interface INexopsDmsProps {
   activeLibraryUrl: string;
   redlineLibraryUrl: string;
   archiveLibraryUrl: string;
-  storageQuotaGB: number;
+  uploadDocumentUrl: string;
 }
 
 // ── SVG icon paths (unchanged) ─────────────────────────────────────────────────
@@ -48,6 +52,7 @@ const IC = {
   mail       : 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z',
   help       : 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z',
   filter     : 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
+  close      : 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
 };
 
 const Ico = ({ d, size = 16, className = '' }: { d: string; size?: number; className?: string }) => (
@@ -56,24 +61,10 @@ const Ico = ({ d, size = 16, className = '' }: { d: string; size?: number; class
   </svg>
 );
 
-const s = styles as Record<string, string>;
-
-const FILTER_SELECTS = [
-  { id: 'docType',   label: 'Document Type',  value: 'All Types',         hasIcon: false },
-  { id: 'dept',      label: 'Department',     value: 'Operations',        hasIcon: false },
-  { id: 'owner',     label: 'Document Owner', value: 'All Owners',        hasIcon: false },
-  { id: 'status',    label: 'Status',         value: 'All Statuses',      hasIcon: false },
-  { id: 'dateRange', label: 'Date Modified',  value: 'Select Date Range', hasIcon: true  },
-];
-
-const QUICK_ACTIONS_LIST = [
-  { label: 'Upload Document',    icon: IC.upload   },
-  { label: 'Create Folder',      icon: IC.folder   },
-  { label: 'Request Document',   icon: IC.doc      },
-  { label: 'Document Approval',  icon: IC.shield   },
-  { label: 'Manage Permissions', icon: IC.settings },
-  { label: 'Bulk Upload',        icon: IC.upload   },
-];
+const ALL_DOCTYPE_OPTION = 'All Types';
+const ALL_FU_OPTION = 'All Functional Units';
+const ALL_OWNER_OPTION = 'All Owners';
+const REPO_PAGE_SIZE = 10;
 
 const fileExt = (name: string) => (name.split('.').pop() || '').toUpperCase();
 
@@ -83,13 +74,23 @@ const formatDate = (d: string | Date) => {
 };
 
 const formatBytes = (bytes: number) => {
-  if (bytes === 0) return '0 GB';
-  const gb = bytes / (1024 * 1024 * 1024);
-  return `${gb.toFixed(1)} GB`;
+  if (!bytes || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unitIdx = 0;
+  while (value >= 1024 && unitIdx < units.length - 1) {
+    value = value / 1024;
+    unitIdx++;
+  }
+  return `${unitIdx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIdx]}`;
 };
 
 // ServerRelativeUrl is host-relative (e.g. "/sites/Corp/Shared Documents/file.docx") —
-// prefix it with the target site's origin to get an openable absolute URL.
+// prefix it with the target site's origin to get an openable absolute URL. Deliberately just
+// the raw file URL — no ?web=1, no onedrive.aspx wrapper. Both of those were attempts to force
+// uniform behavior across file types and neither actually fixed it, so back to the simplest,
+// most standard thing: a real link straight at the file, left for target="_blank" (native
+// anchor behavior, not JS) to handle opening it.
 const toAbsoluteDocUrl = (siteUrl: string, serverRelativeUrl?: string): string => {
   if (!serverRelativeUrl) return '';
   if (/^https?:\/\//i.test(serverRelativeUrl)) return serverRelativeUrl;
@@ -100,8 +101,13 @@ const toAbsoluteDocUrl = (siteUrl: string, serverRelativeUrl?: string): string =
   }
 };
 
-// ── Hero Banner (unchanged) ────────────────────────────────────────────────────
-const HeroBanner: React.FC = () => (
+// ── Hero Banner ─────────────────────────────────────────────────────────────────
+interface IHeroBannerProps {
+  searchQuery: string;
+  onSearchChange: (v: string) => void;
+}
+
+const HeroBanner: React.FC<IHeroBannerProps> = ({ searchQuery, onSearchChange }) => (
   <div className={styles.hero}>
     <div className={styles.heroLeft}>
       <h1 className={styles.heroTitle}>Document Management System</h1>
@@ -115,7 +121,8 @@ const HeroBanner: React.FC = () => (
           placeholder="Search documents, folders, keywords..."
           className={styles.heroSearchInput}
           aria-label="Search documents"
-          readOnly
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
         />
         <button className={styles.heroSearchFilter} aria-label="Filter">
           <Ico d={IC.filter} size={15}/>
@@ -146,8 +153,31 @@ const HeroBanner: React.FC = () => (
 );
 
 // ── Root ───────────────────────────────────────────────────────────────────────
+const CARD_ITEM_LIMIT = 5;
+const MODAL_ITEM_LIMIT = 50;
+
+interface IModalProps {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}
+
+const ViewAllModal: React.FC<IModalProps> = ({ title, onClose, children }) => (
+  <div className={styles.modalOverlay} onClick={onClose}>
+    <div className={styles.modalPanel} onClick={(e) => e.stopPropagation()}>
+      <div className={styles.modalHeader}>
+        <h2 className={styles.modalTitle}>{title}</h2>
+        <button className={styles.modalCloseBtn} aria-label="Close" onClick={onClose}>
+          <Ico d={IC.close} size={16}/>
+        </button>
+      </div>
+      <div className={styles.modalBody}>{children}</div>
+    </div>
+  </div>
+);
+
 const NexopsDms: React.FC<INexopsDmsProps> = ({
-  context, siteUrl, activeLibraryUrl, redlineLibraryUrl, archiveLibraryUrl, storageQuotaGB,
+  context, siteUrl, activeLibraryUrl, redlineLibraryUrl, archiveLibraryUrl, uploadDocumentUrl,
 }) => {
   const libraries: ILibraryConfig[] = React.useMemo(() => [
     { name: 'Active',  url: activeLibraryUrl },
@@ -160,9 +190,25 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
   const [recentDocs, setRecentDocs] = React.useState<any[]>([]);
   const [favoritesCount, setFavoritesCount] = React.useState(0);
   const [pendingApprovals, setPendingApprovals] = React.useState<any[]>([]);
-  const [recentlyAccessed, setRecentlyAccessed] = React.useState<any[]>([]);
+  const [recentlyAccessed, setRecentlyAccessed] = React.useState<IRecentAccessEntry[]>([]);
   const [activeLibTab, setActiveLibTab] = React.useState<'Active' | 'Redline' | 'Archive'>('Active');
   const [libHierarchy, setLibHierarchy] = React.useState<{ folders: any[]; files: any[] }>({ folders: [], files: [] });
+  const [fuOwnerMap, setFuOwnerMap] = React.useState<Record<string, string>>({});
+
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [filterDocType, setFilterDocType] = React.useState(ALL_DOCTYPE_OPTION);
+  const [filterFU, setFilterFU] = React.useState(ALL_FU_OPTION);
+  const [filterOwner, setFilterOwner] = React.useState(ALL_OWNER_OPTION);
+  const [filterCreatedAfter, setFilterCreatedAfter] = React.useState('');
+  const [repoPage, setRepoPage] = React.useState(1);
+  const [activeModal, setActiveModal] = React.useState<'accessed' | 'approvals' | null>(null);
+  // Redline/Archive are only for Document Controllers (checked against ApproverList on siteUrl —
+  // the DMS site configured in the property pane, not wherever this webpart happens to be
+  // deployed); Active stays visible to everyone regardless of role.
+  const [isDocumentController, setIsDocumentController] = React.useState(false);
+  // Data Center the signed-in user belongs to (e.g. "DXB02") — the Document Repository table
+  // is scoped to this so a user only sees documents tagged for their own DC.
+  const [userDcCode, setUserDcCode] = React.useState('');
 
   React.useEffect(() => {
     const load = async () => {
@@ -170,18 +216,23 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
       try {
         const currentUserLogin = context.pageContext.user.loginName;
 
-        const [stats, recent, favCount, accessed, approverCtx] = await Promise.all([
+        const [stats, recent, favCount, accessed, approverCtx, ownerMap, dcCode] = await Promise.all([
           getLibraryStats(context, siteUrl, libraries),
-          getRecentDocuments(context, siteUrl, libraries, 5),
+          getRecentDocuments(context, siteUrl, libraries, MODAL_ITEM_LIMIT),
           getMyFavoritesCount(context, siteUrl, currentUserLogin),
-          getRecentlyAccessed(context, 5),
+          getRecentlyAccessed(context, siteUrl, MODAL_ITEM_LIMIT),
           fetchUserApproverContext(context, siteUrl, currentUserLogin),
+          fetchFuOwnerMap(context, siteUrl),
+          fetchUserDataCenterCode(context),
         ]);
 
         setLibStats(stats);
         setRecentDocs(recent);
         setFavoritesCount(favCount);
         setRecentlyAccessed(accessed);
+        setFuOwnerMap(ownerMap);
+        setIsDocumentController(approverCtx.allRoles.indexOf('DocumentController') > -1);
+        setUserDcCode(dcCode);
 
         // "Awaiting Review" + "Document Approvals" both = pending on current user.
         // Swap to an org-wide "Status eq Pending" count instead if that's what you want the KPI to show.
@@ -216,10 +267,120 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
     loadHierarchy();
   }, [activeLibTab, libraries, context, siteUrl]);
 
+  const fuOfFile = (doc: any): string[] => {
+    const raw = (doc.ListItemAllFields || {}).FU;
+    const arr = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    const out: string[] = [];
+    arr.forEach((v: string) => {
+      const display = getDisplayName(v || '');
+      if (display) out.push(display);
+    });
+    return out;
+  };
+
+  const listFieldDisplay = (doc: any, field: string): string => {
+    const raw = (doc.ListItemAllFields || {})[field];
+    const arr = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    const names = arr.map((v: string) => getDisplayName(v || '')).filter(Boolean);
+    return names.length > 0 ? names.join(', ') : '-';
+  };
+
+  const fuOptions = React.useMemo(() => {
+    const seen: Record<string, boolean> = {};
+    libHierarchy.files.forEach((doc) => {
+      fuOfFile(doc).forEach((fu) => { seen[fu] = true; });
+    });
+    return Object.keys(seen).sort();
+  }, [libHierarchy.files]);
+
+  const docTypeOptions = React.useMemo(() => {
+    const seen: Record<string, boolean> = {};
+    libHierarchy.files.forEach((doc) => {
+      const ext = fileExt(doc.Name || '');
+      if (ext) seen[ext] = true;
+    });
+    return Object.keys(seen).sort();
+  }, [libHierarchy.files]);
+
+  const ownerOptions = React.useMemo(() => {
+    const seen: Record<string, boolean> = {};
+    fuOptions.forEach((fu) => {
+      const owner = fuOwnerMap[fu];
+      if (owner) seen[owner] = true;
+    });
+    return Object.keys(seen).sort();
+  }, [fuOptions, fuOwnerMap]);
+
+  const searchLower = searchQuery.trim().toLowerCase();
+
+  // The document library has no dedicated Data Center column — DC is instead encoded in the
+  // file name itself, e.g. "AE-DXB01-OPS-REG-0001 DXB01(...).pdf" -> the 2nd hyphen segment
+  // ("DXB01"). Names that don't follow this convention are treated as "all DCs" and always shown,
+  // same fallback used by the DataCenter picker elsewhere in the app.
+  const docDcCode = (doc: any): string => {
+    const parts = String(doc.Name || '').split('-');
+    return (parts.length > 1 ? parts[1] : '').trim();
+  };
+
+  const filteredFolders = React.useMemo(() => {
+    if (!searchLower) return libHierarchy.folders;
+    return libHierarchy.folders.filter((f) => (f.Name || '').toLowerCase().indexOf(searchLower) !== -1);
+  }, [libHierarchy.folders, searchLower]);
+
+  const filteredFiles = React.useMemo(() => {
+    const createdAfter = filterCreatedAfter ? new Date(filterCreatedAfter) : null;
+    return libHierarchy.files.filter((doc) => {
+      if (searchLower && (doc.Name || '').toLowerCase().indexOf(searchLower) === -1) return false;
+      if (filterDocType !== ALL_DOCTYPE_OPTION && fileExt(doc.Name || '') !== filterDocType) return false;
+      if (userDcCode) {
+        const fileDc = docDcCode(doc);
+        if (fileDc && fileDc.toLowerCase() !== userDcCode.toLowerCase()) return false;
+      }
+      const docFUs = fuOfFile(doc);
+      if (filterFU !== ALL_FU_OPTION && docFUs.indexOf(filterFU) === -1) return false;
+      if (filterOwner !== ALL_OWNER_OPTION) {
+        const docOwners = docFUs.map((fu) => fuOwnerMap[fu]).filter(Boolean);
+        if (docOwners.indexOf(filterOwner) === -1) return false;
+      }
+      if (createdAfter) {
+        const created = doc.TimeCreated ? new Date(doc.TimeCreated) : null;
+        if (!created || created < createdAfter) return false;
+      }
+      return true;
+    });
+  }, [libHierarchy.files, searchLower, filterDocType, filterFU, filterOwner, filterCreatedAfter, fuOwnerMap, userDcCode]);
+
+  const repoRows = React.useMemo(() => {
+    const rows: Array<{ kind: 'folder' | 'file'; data: any }> = [];
+    filteredFolders.forEach((f) => rows.push({ kind: 'folder', data: f }));
+    filteredFiles.forEach((f) => rows.push({ kind: 'file', data: f }));
+    return rows;
+  }, [filteredFolders, filteredFiles]);
+
+  const repoTotalPages = Math.max(1, Math.ceil(repoRows.length / REPO_PAGE_SIZE));
+
+  React.useEffect(() => {
+    setRepoPage(1);
+  }, [activeLibTab, searchLower, filterDocType, filterFU, filterOwner, filterCreatedAfter]);
+
+  React.useEffect(() => {
+    if (repoPage > repoTotalPages) setRepoPage(repoTotalPages);
+  }, [repoPage, repoTotalPages]);
+
+  const pagedRepoRows = repoRows.slice((repoPage - 1) * REPO_PAGE_SIZE, repoPage * REPO_PAGE_SIZE);
+
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setFilterDocType(ALL_DOCTYPE_OPTION);
+    setFilterFU(ALL_FU_OPTION);
+    setFilterOwner(ALL_OWNER_OPTION);
+    setFilterCreatedAfter('');
+  };
+
   const STATS = [
     { value: loading ? '…' : libStats.totalDocs.toLocaleString(), label: 'Total Documents', sub: 'Across all libraries', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#003EAB', numColor: '#22294F' },
     { value: loading ? '…' : libStats.totalFolders.toLocaleString(), label: 'Folders', sub: 'Across all libraries', iconPath: IC.folder, iconBg: '#CAE9EC', icoColor: '#0050E2', numColor: '#0050E2' },
-    { value: loading ? '…' : recentDocs.length.toString(), label: 'Recently Added', sub: 'Top 5 shown below', iconPath: IC.clock, iconBg: '#F1F1F1', icoColor: '#646982', numColor: '#22294F' },
+    { value: loading ? '…' : Math.min(recentDocs.length, CARD_ITEM_LIMIT).toString(), label: 'Recently Added', sub: 'Across all libraries', iconPath: IC.clock, iconBg: '#F1F1F1', icoColor: '#646982', numColor: '#22294F' },
     { value: loading ? '…' : favoritesCount.toString(), label: 'My Favorites', sub: 'Documents', iconPath: IC.star, iconBg: '#CEEFBD', icoColor: '#70DB4D', numColor: '#22294F' },
     { value: loading ? '…' : pendingApprovals.length.toString(), label: 'Awaiting Review', sub: 'Pending on you', iconPath: IC.clock, iconBg: '#CAE9EC', icoColor: '#6186DC', numColor: '#22294F' },
     { value: 'N/A', label: 'Expiring Soon', sub: 'Logic pending', iconPath: IC.alert, iconBg: '#F1F1F1', icoColor: '#4E5470', numColor: '#22294F' },
@@ -247,25 +408,26 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
       <div className={styles.cardHeader}>
         <h2 className={styles.cardTitle}>Document Repository</h2>
         <div className={styles.repoHeaderActions}>
-          <button className={styles.repoActionBtn}>
+          <button
+            className={styles.repoActionBtn}
+            onClick={() => uploadDocumentUrl && window.open(uploadDocumentUrl, '_blank', 'noopener,noreferrer')}
+          >
             <Ico d={IC.upload} size={13}/>
             Upload Document
-          </button>
-          <button className={styles.repoActionBtnOutline}>
-            <Ico d={IC.folder} size={13}/>
-            + New Folder
           </button>
         </div>
       </div>
 
       <div className={styles.repoTabs}>
-        {(['Active', 'Redline', 'Archive'] as const).map((tab) => (
-          <button
-            key={tab}
-            className={`${styles.repoTab} ${activeLibTab === tab ? styles.repoTabActive : ''}`}
-            onClick={() => setActiveLibTab(tab)}
-          >{tab}</button>
-        ))}
+        {(['Active', 'Redline', 'Archive'] as const)
+          .filter((tab) => tab === 'Active' || isDocumentController)
+          .map((tab) => (
+            <button
+              key={tab}
+              className={`${styles.repoTab} ${activeLibTab === tab ? styles.repoTabActive : ''}`}
+              onClick={() => setActiveLibTab(tab)}
+            >{tab}</button>
+          ))}
       </div>
 
       <table className={styles.repoTable}>
@@ -275,188 +437,224 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
               <span className={styles.repoThInner}>Name <Ico d={IC.chevDown} size={10} className={styles.repoSortIco}/></span>
             </th>
             <th className={styles.repoTh}>Type</th>
+            <th className={styles.repoTh}>Business Unit</th>
+            <th className={styles.repoTh}>Functional Unit</th>
             <th className={styles.repoTh} style={{ textAlign: 'right' }}>Size</th>
             <th className={styles.repoTh}>Last Updated</th>
             <th className={styles.repoTh}/>
           </tr>
         </thead>
         <tbody>
-          {libHierarchy.folders.map((f, i) => (
-            <tr key={`f-${i}`} className={styles.repoRow}>
-              <td className={styles.repoTd}>
-                <div className={styles.repoNameCell}>
-                  <span className={styles.repoFolderIcon}><Ico d={IC.folder} size={16}/></span>
-                  <span className={styles.repoName}>{f.Name}</span>
-                </div>
-              </td>
-              <td className={`${styles.repoTd} ${styles.repoDesc}`}>Folder</td>
-              <td className={`${styles.repoTd} ${styles.repoCount}`}>{f.ItemCount ?? '-'} items</td>
-              <td className={styles.repoTd}>-</td>
-              <td className={styles.repoTd}>
-                <button className={styles.repoMenuBtn} aria-label="More options">
-                  <Ico d={IC.moreV} size={16}/>
-                </button>
+          {pagedRepoRows.map((row, i) => {
+            if (row.kind === 'folder') {
+              const f = row.data;
+              return (
+                <tr key={`f-${i}`} className={styles.repoRow}>
+                  <td className={styles.repoTd}>
+                    <div className={styles.repoNameCell}>
+                      <span className={styles.repoFolderIcon}><Ico d={IC.folder} size={16}/></span>
+                      <span className={styles.repoName}>{f.Name}</span>
+                    </div>
+                  </td>
+                  <td className={`${styles.repoTd} ${styles.repoDesc}`}>Folder</td>
+                  <td className={`${styles.repoTd} ${styles.repoDesc}`}>-</td>
+                  <td className={`${styles.repoTd} ${styles.repoDesc}`}>-</td>
+                  <td className={`${styles.repoTd} ${styles.repoCount}`}>{f.ItemCount ?? '-'} items</td>
+                  <td className={styles.repoTd}>-</td>
+                  <td className={styles.repoTd}>
+                    <button className={styles.repoMenuBtn} aria-label="More options">
+                      <Ico d={IC.moreV} size={16}/>
+                    </button>
+                  </td>
+                </tr>
+              );
+            }
+            const doc = row.data;
+            return (
+              <tr key={`doc-${i}`} className={styles.repoRow}>
+                <td className={styles.repoTd}>
+                  <div className={styles.repoNameCell}>
+                    <span className={styles.repoFolderIcon}><Ico d={IC.doc} size={16}/></span>
+                    <a
+                      className={styles.repoName}
+                      href={toAbsoluteDocUrl(siteUrl, doc.ServerRelativeUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-interception="off"
+                      onClick={() => handleFileOpened(activeLibTab, doc.ServerRelativeUrl, doc.Name)}
+                    >{doc.Name}</a>
+                  </div>
+                </td>
+                <td className={`${styles.repoTd} ${styles.repoDesc}`}>{fileExt(doc.Name)}</td>
+                <td className={`${styles.repoTd} ${styles.repoDesc}`}>{listFieldDisplay(doc, 'BU')}</td>
+                <td className={`${styles.repoTd} ${styles.repoDesc}`}>{listFieldDisplay(doc, 'FU')}</td>
+                <td className={`${styles.repoTd} ${styles.repoCount}`}>{formatBytes(doc.Length || 0)}</td>
+                <td className={styles.repoTd}>
+                  <div className={styles.repoModified}>
+                    <span className={styles.repoDate}>{doc.TimeLastModified ? formatDate(doc.TimeLastModified) : '-'}</span>
+                  </div>
+                </td>
+                <td className={styles.repoTd}>
+                  <button className={styles.repoMenuBtn} aria-label="More options">
+                    <Ico d={IC.moreV} size={16}/>
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+          {pagedRepoRows.length === 0 && (
+            <tr>
+              <td className={styles.repoTd} colSpan={7} style={{ textAlign: 'center', color: '#646982' }}>
+                No documents match the current filters.
               </td>
             </tr>
-          ))}
-          {libHierarchy.files.map((doc, i) => (
-            <tr key={`doc-${i}`} className={styles.repoRow}>
-              <td className={styles.repoTd}>
-                <div className={styles.repoNameCell}>
-                  <span className={styles.repoFolderIcon}><Ico d={IC.doc} size={16}/></span>
-                  <a
-                    className={styles.repoName}
-                    href={toAbsoluteDocUrl(siteUrl, doc.ServerRelativeUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >{doc.Name}</a>
-                </div>
-              </td>
-              <td className={`${styles.repoTd} ${styles.repoDesc}`}>{fileExt(doc.Name)}</td>
-              <td className={`${styles.repoTd} ${styles.repoCount}`}>{formatBytes(doc.Length || 0)}</td>
-              <td className={styles.repoTd}>
-                <div className={styles.repoModified}>
-                  <span className={styles.repoDate}>{doc.TimeLastModified ? formatDate(doc.TimeLastModified) : '-'}</span>
-                </div>
-              </td>
-              <td className={styles.repoTd}>
-                <button className={styles.repoMenuBtn} aria-label="More options">
-                  <Ico d={IC.moreV} size={16}/>
-                </button>
-              </td>
-            </tr>
-          ))}
+          )}
         </tbody>
       </table>
 
       <div className={styles.repoFooter}>
-        Showing {libHierarchy.folders.length + libHierarchy.files.length} items in {activeLibTab}
+        <span>
+          Showing {pagedRepoRows.length === 0 ? 0 : (repoPage - 1) * REPO_PAGE_SIZE + 1}
+          –{Math.min(repoPage * REPO_PAGE_SIZE, repoRows.length)} of {repoRows.length} items in {activeLibTab}
+        </span>
+        <div className={styles.repoPagination}>
+          <button
+            className={styles.repoPageBtn}
+            disabled={repoPage <= 1}
+            onClick={() => setRepoPage((p) => Math.max(1, p - 1))}
+          >Prev</button>
+          <span className={styles.repoPageInfo}>Page {repoPage} of {repoTotalPages}</span>
+          <button
+            className={styles.repoPageBtn}
+            disabled={repoPage >= repoTotalPages}
+            onClick={() => setRepoPage((p) => Math.min(repoTotalPages, p + 1))}
+          >Next</button>
+        </div>
       </div>
     </div>
   );
 
-  const RecentDocuments = () => (
-    <div className={styles.card}>
-      <div className={styles.cardHeader}>
-        <h2 className={styles.cardTitle}>Recent Documents</h2>
-        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
-      </div>
-      <div className={styles.recentDocsList}>
-        {recentDocs.map((doc, i) => {
-          const item = doc.ListItemAllFields || {};
-          const ext = fileExt(doc.Name).toLowerCase();
-          const docUrl = toAbsoluteDocUrl(siteUrl, doc.ServerRelativeUrl);
-          return (
-            <div
-              key={i}
-              className={styles.recentDocItem}
-              style={{ cursor: docUrl ? 'pointer' : 'default' }}
-              onClick={() => docUrl && window.open(docUrl, '_blank', 'noopener,noreferrer')}
-            >
-              <div className={`${styles.recentDocThumb} ${s[`docType_${ext}`] || ''}`}>
-                <span className={styles.recentDocExt}>{ext.toUpperCase()}</span>
-              </div>
-              <div className={styles.recentDocBody}>
-                <p className={styles.recentDocCode}>{item.GUID0 || '-'}</p>
-                <p className={styles.recentDocName}>{doc.Name}</p>
-                <div className={styles.recentDocMeta}>
-                  <span className={styles.recentDocDept}>{getDisplayName(item.FU || doc.libraryName || '-')}</span>
-                  <span className={styles.recentDocDateVer}>{formatDate(doc.TimeCreated)}</span>
-                </div>
-              </div>
-              <button
-                className={styles.recentDocMenu}
-                aria-label="More options"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Ico d={IC.moreV} size={16}/>
-              </button>
-            </div>
-          );
-        })}
-        {!loading && recentDocs.length === 0 && (
-          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>No documents found yet.</p>
-        )}
-      </div>
-      <div className={styles.recentDocsFooter}>
-        <button className={styles.viewAllDocsBtn}>
-          View All Documents <Ico d={IC.chevRight} size={13}/>
-        </button>
-      </div>
-    </div>
-  );
-
-  const QuickActions = () => (
-    <div className={styles.card}>
-      <div className={styles.cardHeader}>
-        <h2 className={styles.cardTitle}>Quick Actions</h2>
-      </div>
-      <div className={styles.quickActionsList}>
-        {QUICK_ACTIONS_LIST.map((qa, i) => (
-          <button key={i} className={styles.quickActionItem}>
-            <span className={styles.qaIcon}><Ico d={qa.icon} size={15}/></span>
-            <span className={styles.qaLabel}>{qa.label}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 
   const FiltersPanel = () => (
     <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={styles.cardTitle}>Filters</h2>
-        <button className={styles.clearAllBtn}>Clear All</button>
+        <button className={styles.clearAllBtn} onClick={clearAllFilters}>Clear All</button>
       </div>
       <div className={styles.filterSelects}>
-        {FILTER_SELECTS.map(f => (
-          <div key={f.id} className={styles.filterSelectGroup}>
-            <label className={styles.filterSelectLabel}>{f.label}</label>
-            <button className={styles.filterSelectBtn}>
-              {f.hasIcon && <Ico d={IC.calendar} size={13} className={styles.filterSelectIco}/>}
-              <span className={styles.filterSelectVal}>{f.value}</span>
-              <Ico d={IC.chevDown} size={13} className={styles.filterSelectArrow}/>
-            </button>
+        <div className={styles.filterSelectGroup}>
+          <label className={styles.filterSelectLabel}>Document Type</label>
+          <select
+            className={styles.filterSelectBtn}
+            value={filterDocType}
+            onChange={(e) => setFilterDocType(e.target.value)}
+          >
+            <option value={ALL_DOCTYPE_OPTION}>{ALL_DOCTYPE_OPTION}</option>
+            {docTypeOptions.map((ext) => <option key={ext} value={ext}>{ext}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterSelectGroup}>
+          <label className={styles.filterSelectLabel}>Functional Unit</label>
+          <select
+            className={styles.filterSelectBtn}
+            value={filterFU}
+            onChange={(e) => setFilterFU(e.target.value)}
+          >
+            <option value={ALL_FU_OPTION}>{ALL_FU_OPTION}</option>
+            {fuOptions.map((fu) => <option key={fu} value={fu}>{fu}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterSelectGroup}>
+          <label className={styles.filterSelectLabel}>Document Owner</label>
+          <select
+            className={styles.filterSelectBtn}
+            value={filterOwner}
+            onChange={(e) => setFilterOwner(e.target.value)}
+          >
+            <option value={ALL_OWNER_OPTION}>{ALL_OWNER_OPTION}</option>
+            {ownerOptions.map((owner) => <option key={owner} value={owner}>{owner}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterSelectGroup}>
+          <label className={styles.filterSelectLabel}>Date Created</label>
+          <div className={styles.filterSelectBtn}>
+            <input
+              type="date"
+              className={styles.filterDateInput}
+              value={filterCreatedAfter}
+              onChange={(e) => setFilterCreatedAfter(e.target.value)}
+              aria-label="Show documents created on or after this date"
+            />
           </div>
-        ))}
+        </div>
       </div>
-      <button className={styles.applyFiltersBtn}>Apply Filters</button>
     </div>
   );
+
+  // Shared by every place a document link can be clicked (main table, this card, its "View
+  // All" modal) — upserts the access log row, then refreshes this card from it so the click
+  // that just happened is reflected (new count / moved to the top) without a full reload.
+  const handleFileOpened = (libraryKey: string, fileUrl: string, fileName: string): void => {
+    recordFileAccess(context, siteUrl, libraryKey, fileUrl, fileName).then(() => {
+      getRecentlyAccessed(context, siteUrl, MODAL_ITEM_LIMIT).then(setRecentlyAccessed);
+    });
+  };
+
+  const renderAccessedItem = (f: IRecentAccessEntry, i: number) => {
+    const absoluteUrl = toAbsoluteDocUrl(siteUrl, f.fileUrl);
+    const name = f.fileName || 'Untitled';
+    const ext = fileExt(name);
+    return (
+      <div
+        key={i}
+        className={styles.fileCard}
+        style={{ cursor: absoluteUrl ? 'pointer' : 'default' }}
+        onClick={() => {
+          if (absoluteUrl) window.open(absoluteUrl, '_blank', 'noopener,noreferrer');
+          handleFileOpened(f.libraryKey, f.fileUrl, f.fileName);
+        }}
+      >
+        <div className={styles.fileThumb} style={{ background: '#CAE9EC', color: '#003EAB' }}>
+          <span className={styles.fileExt}>{ext}</span>
+        </div>
+        <span className={styles.fileLabel}>{name}</span>
+        <span className={styles.fileTimeAgo}>{f.lastAccessed ? formatDate(f.lastAccessed) : '-'}</span>
+        <span className={styles.fileAccessCount}>Accessed {f.accessCount} time{f.accessCount === 1 ? '' : 's'}</span>
+      </div>
+    );
+  };
 
   const RecentlyAccessed = () => (
     <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={styles.cardTitle}>Recently Accessed by You</h2>
-        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
+        <button className={styles.viewAllBtn} onClick={() => setActiveModal('accessed')}>
+          View All <Ico d={IC.chevRight} size={11}/>
+        </button>
       </div>
       <div className={styles.recentFilesRow}>
-        {recentlyAccessed.map((f: any, i: number) => {
-          const webUrl = f.resourceReference && f.resourceReference.webUrl ? f.resourceReference.webUrl : '';
-          const name = webUrl ? webUrl.split('/').pop() : 'Untitled';
-          const ext = fileExt(name);
-          const lastAccessed = f.lastUsed && f.lastUsed.lastAccessedDateTime ? f.lastUsed.lastAccessedDateTime : '';
-          return (
-            <div
-              key={i}
-              className={styles.fileCard}
-              style={{ cursor: webUrl ? 'pointer' : 'default' }}
-              onClick={() => webUrl && window.open(webUrl, '_blank', 'noopener,noreferrer')}
-            >
-              <div className={styles.fileThumb} style={{ background: '#CAE9EC', color: '#003EAB' }}>
-                <span className={styles.fileExt}>{ext}</span>
-              </div>
-              <span className={styles.fileLabel}>{name}</span>
-              <span className={styles.fileTimeAgo}>{lastAccessed ? formatDate(lastAccessed) : '-'}</span>
-            </div>
-          );
-        })}
+        {recentlyAccessed.slice(0, CARD_ITEM_LIMIT).map(renderAccessedItem)}
         {!loading && recentlyAccessed.length === 0 && (
-          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>
-            No recent activity found (or Graph insights permission not yet approved).
+          <p style={{ padding: '16px', color: '#646982', fontSize: '13px' }}>
+            No recently accessed documents found in Active/Redline/Archive.
           </p>
         )}
       </div>
+    </div>
+  );
+
+  const renderApprovalItem = (a: any, i: number) => (
+    <div key={i} className={styles.approvalItem}>
+      <div className={styles.approvalIcon}>
+        <Ico d={IC.doc} size={16}/>
+      </div>
+      <div className={styles.approvalBody}>
+        <p className={styles.approvalName}>{a.Title}</p>
+        <p className={styles.approvalRequester}>Requested by {a.Requestor} • {formatDate(a.Created)}</p>
+      </div>
+      <span className={styles.approvalStatus} style={{ color: '#646982', borderColor: '#646982' }}>
+        {a.pendingWithLabel}
+      </span>
     </div>
   );
 
@@ -464,80 +662,51 @@ const NexopsDms: React.FC<INexopsDmsProps> = ({
     <div className={styles.card}>
       <div className={styles.cardHeader}>
         <h2 className={styles.cardTitle}>Document Approvals</h2>
-        <button className={styles.viewAllBtn}>View All <Ico d={IC.chevRight} size={11}/></button>
+        <button className={styles.viewAllBtn} onClick={() => setActiveModal('approvals')}>
+          View All <Ico d={IC.chevRight} size={11}/>
+        </button>
       </div>
       <div className={styles.approvalsList}>
-        {pendingApprovals.slice(0, 5).map((a, i) => (
-          <div key={i} className={styles.approvalItem}>
-            <div className={styles.approvalIcon}>
-              <Ico d={IC.doc} size={16}/>
-            </div>
-            <div className={styles.approvalBody}>
-              <p className={styles.approvalName}>{a.Title}</p>
-              <p className={styles.approvalRequester}>Requested by {a.Requestor} • {formatDate(a.Created)}</p>
-            </div>
-            <span className={styles.approvalStatus} style={{ color: '#646982', borderColor: '#646982' }}>
-              {a.pendingWithLabel}
-            </span>
-          </div>
-        ))}
+        {pendingApprovals.slice(0, CARD_ITEM_LIMIT).map(renderApprovalItem)}
         {!loading && pendingApprovals.length === 0 && (
-          <p style={{ padding: '16px', color: '#605E5C', fontSize: '13px' }}>Nothing pending your approval right now.</p>
+          <p style={{ padding: '16px', color: '#646982', fontSize: '13px' }}>Nothing pending your approval right now.</p>
         )}
       </div>
     </div>
   );
 
-  const StorageOverview = () => {
-    const usedGB = libStats.totalBytes / (1024 * 1024 * 1024);
-    const pct = storageQuotaGB > 0 ? Math.min(100, (usedGB / storageQuotaGB) * 100) : 0;
-    return (
-      <div className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>Storage Overview</h2>
-          <button className={styles.viewAllBtn}>View Details <Ico d={IC.chevRight} size={11}/></button>
-        </div>
-        <div className={styles.storageBody}>
-          <div className={styles.storageUsedRow}>
-            <span className={styles.storageUsedLabel}>Used Storage</span>
-            <span className={styles.storageUsedValue}>
-              {usedGB.toFixed(2)} GB <span className={styles.storageTotal}>/ {storageQuotaGB} GB (target)</span>
-            </span>
-          </div>
-          <div className={styles.storageBar}>
-            <div className={styles.storageBarFill} style={{ width: `${pct}%` }}/>
-          </div>
-          <p className={styles.storagePct}>{pct.toFixed(0)}% of target</p>
-          <div className={styles.storageDocCount}>
-            <span className={styles.storageDocNum}>{libStats.totalDocs.toLocaleString()}</span>
-            <span className={styles.storageDocLabel}>Total Documents</span>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className={styles.root}>
       <div className={styles.bodyRow}>
         <div className={styles.mainContent}>
-          <HeroBanner/>
+          <HeroBanner searchQuery={searchQuery} onSearchChange={setSearchQuery}/>
           <StatsRow/>
-          <div className={styles.contentGrid}>
-            <div className={styles.leftCol}><DocumentRepositories/></div>
-            <div className={styles.midCol}><RecentDocuments/></div>
-            <div className={styles.rightCol}>
-              <QuickActions/>
-              <FiltersPanel/>
+          <div className={styles.leftCol}>
+            <FiltersPanel/>
+            <DocumentRepositories/>
+            <div className={styles.repoBottomRow}>
+              <div className={styles.repoBottomFixed}><RecentlyAccessed/></div>
+              <div className={styles.repoBottomFlex}><DocumentApprovals/></div>
             </div>
-          </div>
-          <div className={styles.bottomGrid}>
-            <div className={styles.bottomLeft}><RecentlyAccessed/></div>
-            <div className={styles.bottomMid}><DocumentApprovals/></div>
-            <div className={styles.bottomRight}><StorageOverview/></div>
           </div>
         </div>
       </div>
+
+      {activeModal === 'accessed' && (
+        <ViewAllModal title="All Recently Accessed by You" onClose={() => setActiveModal(null)}>
+          {recentlyAccessed.length === 0
+            ? <p className={styles.modalEmpty}>No recently accessed documents found in Active/Redline/Archive.</p>
+            : recentlyAccessed.map(renderAccessedItem)}
+        </ViewAllModal>
+      )}
+
+      {activeModal === 'approvals' && (
+        <ViewAllModal title="All Document Approvals" onClose={() => setActiveModal(null)}>
+          {pendingApprovals.length === 0
+            ? <p className={styles.modalEmpty}>Nothing pending your approval right now.</p>
+            : pendingApprovals.map(renderApprovalItem)}
+        </ViewAllModal>
+      )}
     </div>
   );
 };

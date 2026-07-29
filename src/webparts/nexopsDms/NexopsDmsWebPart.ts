@@ -13,7 +13,7 @@ export interface INexopsDmsWebPartProps {
   activeLibraryUrl: string;
   redlineLibraryUrl: string;
   archiveLibraryUrl: string;
-  storageQuotaGB: string;
+  uploadDocumentUrl: string;
 }
 
 export default class NexopsDmsWebPart extends BaseClientSideWebPart<INexopsDmsWebPartProps> {
@@ -24,7 +24,7 @@ export default class NexopsDmsWebPart extends BaseClientSideWebPart<INexopsDmsWe
       activeLibraryUrl: this.properties.activeLibraryUrl || '',
       redlineLibraryUrl: this.properties.redlineLibraryUrl || '',
       archiveLibraryUrl: this.properties.archiveLibraryUrl || '',
-      storageQuotaGB: parseFloat(this.properties.storageQuotaGB) || 20,
+      uploadDocumentUrl: this.properties.uploadDocumentUrl || '',
     });
     ReactDom.render(element, this.domElement);
   }
@@ -68,11 +68,11 @@ export default class NexopsDmsWebPart extends BaseClientSideWebPart<INexopsDmsWe
               ],
             },
             {
-              groupName: 'Storage',
+              groupName: 'Actions',
               groupFields: [
-                PropertyPaneTextField('storageQuotaGB', {
-                  label: 'Storage target (GB) — until real quota API is wired up',
-                  description: 'Used only to render the storage progress bar approximation.',
+                PropertyPaneTextField('uploadDocumentUrl', {
+                  label: 'Upload Document link',
+                  description: 'Full URL opened in a new tab when "Upload Document" is clicked.',
                 }),
               ],
             },

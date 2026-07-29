@@ -11,6 +11,7 @@ export type SiteCategory = 'operating' | 'construction' | 'future' | 'excluded';
 export interface IDcPortfolioItem {
   id: number;
   dcName: string;
+  dcCode: string;
   city: string;
   country: string;
   status: string;
@@ -18,6 +19,7 @@ export interface IDcPortfolioItem {
   lat: number;
   lng: number;
   category: SiteCategory;
+  designPue?: number;
 }
 
 /** One map pin per data center row (exact GPS). */
@@ -51,6 +53,10 @@ export interface ICountryMapEntry {
 
 export interface IDcPortfolioMapData {
   items: IDcPortfolioItem[];
+  /** Every classified row (unlike `items`/`sitePins`, not filtered down to ones with valid GPS) —
+   * use this for portfolio-wide aggregates like Key Highlights so DCs without coordinates aren't
+   * silently dropped from the count. */
+  allItems: IDcPortfolioItem[];
   sitePins: ISitePin[];
   /** @deprecated Use sitePins */
   cityPins: ISitePin[];
@@ -287,16 +293,22 @@ export const classifySite = (status: string, assetStatus?: string): SiteCategory
 
 const extractFields = (item: SpListItem, fieldMap?: IFieldMap): {
   dcName: string;
+  dcCode: string;
   city: string;
   country: string;
   status: string;
   assetStatus: string;
+  designPue?: number;
 } => {
   const dcName =
     (fieldMap?.dcName ? pickField(item, fieldMap.dcName) : '') ||
     pickFieldByName(item, 'DC Name', 'DCName', 'Title') ||
     pickField(item, 'Title') ||
     pickFieldFuzzy(item, /dc.*name/i);
+
+  const dcCode =
+    pickFieldByName(item, 'DC Code', 'DCCode') ||
+    pickFieldFuzzy(item, /^dc.*code$/i);
 
   const city =
     (fieldMap?.city ? pickField(item, fieldMap.city) : '') ||
@@ -318,11 +330,17 @@ const extractFields = (item: SpListItem, fieldMap?: IFieldMap): {
     pickFieldByName(item, 'Asset Status', 'Asset_x0020_Status', 'AssetStatus') ||
     pickFieldFuzzy(item, /asset.*status/i);
 
-  return { dcName, city, country, status, assetStatus };
+  const designPueRaw =
+    pickFieldByName(item, 'Design PUE', 'DesignPUE') ||
+    pickFieldFuzzy(item, /design.*pue/i);
+  const designPueParsed = parseFloat(designPueRaw);
+  const designPue = !isNaN(designPueParsed) && designPueParsed > 0 ? designPueParsed : undefined;
+
+  return { dcName, dcCode, city, country, status, assetStatus, designPue };
 };
 
 const mapListItemForStats = (item: SpListItem, fieldMap?: IFieldMap): IDcPortfolioItem | null => {
-  const { dcName, city, country, status, assetStatus } = extractFields(item, fieldMap);
+  const { dcName, dcCode, city, country, status, assetStatus, designPue } = extractFields(item, fieldMap);
 
   if (!dcName && !city && !country) return null;
 
@@ -342,6 +360,7 @@ const mapListItemForStats = (item: SpListItem, fieldMap?: IFieldMap): IDcPortfol
   return {
     id: typeof item.Id === 'number' ? item.Id : 0,
     dcName: dcName || city || `Site ${item.Id || ''}`.trim(),
+    dcCode,
     city,
     country: resolvedCountry || 'Unknown',
     status,
@@ -349,12 +368,43 @@ const mapListItemForStats = (item: SpListItem, fieldMap?: IFieldMap): IDcPortfol
     lat,
     lng,
     category,
+    designPue,
   };
 };
 
 const mapListItemForPin = (item: IDcPortfolioItem): IDcPortfolioItem | null => {
   if (isNaN(item.lat) || isNaN(item.lng)) return null;
   return item;
+};
+
+export interface IKeyHighlightStats {
+  /** Average Design PUE across currently-operating DCs, or null if none have a Design PUE value. */
+  pue: number | null;
+  /** % of registered (non-excluded) DCs that are "In Operation" — a portfolio-operational-ratio
+   * proxy, not a true monitored SLA uptime figure (neither source list tracks outages). */
+  uptimePct: number | null;
+}
+
+/** Scoped to the signed-in user's selected DC (matched on DC Code) when provided, so PUE
+ * Efficiency and Uptime reflect that site instead of a portfolio-wide aggregate — same scoping
+ * as the Sustainability Tracker-sourced Active Capacity / Energy Usage tiles. No DC selected
+ * falls back to every row. */
+export const computeKeyHighlightStats = (allItems: IDcPortfolioItem[], dcCode?: string): IKeyHighlightStats => {
+  const normalizedDcCode = (dcCode || '').trim().toUpperCase();
+  const scopedItems = normalizedDcCode
+    ? allItems.filter(i => i.dcCode.trim().toUpperCase() === normalizedDcCode)
+    : allItems;
+
+  const { operating, construction, future } = computeGlobalTotals(scopedItems);
+  const total = operating + construction + future;
+  const uptimePct = total > 0 ? (operating / total) * 100 : null;
+
+  const pueVals = scopedItems
+    .filter(i => i.category === 'operating' && typeof i.designPue === 'number')
+    .map(i => i.designPue as number);
+  const pue = pueVals.length > 0 ? pueVals.reduce((a, b) => a + b, 0) / pueVals.length : null;
+
+  return { pue, uptimePct };
 };
 
 export const computeGlobalTotals = (items: IDcPortfolioItem[]): IGlobalMapStats => {
@@ -518,6 +568,7 @@ export const buildMapData = (rawItems: SpListItem[], fieldMap?: IFieldMap): IDcP
 
   return {
     items: pinItems,
+    allItems,
     sitePins,
     cityPins: sitePins,
     countryMapData,
@@ -638,5 +689,5 @@ export const fetchDcPortfolio = async (
   }
 
   console.warn('Data Center Portfolio: no data loaded from any URL');
-  return { items: [], sitePins: [], cityPins: [], countryMapData: [], globalStats: { operating: 0, construction: 0, future: 0, countries: 0 } };
+  return { items: [], allItems: [], sitePins: [], cityPins: [], countryMapData: [], globalStats: { operating: 0, construction: 0, future: 0, countries: 0 } };
 };

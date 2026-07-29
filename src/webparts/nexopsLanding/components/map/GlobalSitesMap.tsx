@@ -1,11 +1,14 @@
 import * as React from 'react';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { MapContainer, GeoJSON, Marker, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet';
 import styles from '../NexopsLanding.module.scss';
 import { ISitePin, ICountryMapEntry, SiteCategory } from '../../services/dcPortfolioService';
 import { COUNTRY_VIEW_BOUNDS } from './worldMapProjection';
-import { WORLD_COUNTRIES_GEOJSON } from './worldCountriesGeo';
+
+// Esri World Imagery — free, no API key required.
+const SATELLITE_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const SATELLITE_ATTRIBUTION = 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
 const PIN_COLORS = {
   operating: '#27AE60',
@@ -51,14 +54,22 @@ const buildPinIcon = (color: string): L.DivIcon => {
   return pinIconCache[color];
 };
 
-/** Flat, muted country fill — matches the previous plain gray world-outline look (no choropleth). */
-const countryStyle = (): L.PathOptions => ({
-  fillColor: '#CBD5E1',
-  fillOpacity: 1,
-  color: '#475569',
-  weight: 0.6,
-  opacity: 0.9,
-});
+/** Keeps Leaflet's internal size cache in sync with its container's actual pixel size.
+ * Without this, changing the browser's zoom level reflows the flex layout (the map's
+ * container genuinely resizes), but Leaflet never re-measures it — so it keeps rendering
+ * at the old scale, which reads as the map "growing"/misaligning relative to everything
+ * else on the page, since only Leaflet's canvas is sized via cached JS math instead of
+ * plain CSS. */
+const MapResizeHandler: React.FC = () => {
+  const map = useMap();
+  React.useEffect(() => {
+    const container = map.getContainer();
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+};
 
 /** Zooms/pans to fit all site pins (or a single country's known bounds) — same framing logic as before. */
 const FitBounds: React.FC<{ pins: ISitePin[]; singleCountryIso?: string }> = ({ pins, singleCountryIso }) => {
@@ -109,8 +120,9 @@ const GlobalSitesMap: React.FC<IGlobalSitesMapProps> = ({
           maxBounds={[[-85, -180], [85, 180]]}
           maxBoundsViscosity={1.0}
           scrollWheelZoom={false}
+          attributionControl={false}
         >
-          <GeoJSON data={WORLD_COUNTRIES_GEOJSON} style={countryStyle} />
+          <TileLayer url={SATELLITE_TILE_URL} attribution={SATELLITE_ATTRIBUTION} />
           {validPins.map(pin => (
             <Marker key={pin.key} position={[pin.lat, pin.lng]} icon={buildPinIcon(getSitePinColor(pin.category))}>
               <Tooltip direction="top" offset={[0, -20]} className={styles.leafletTooltip}>
@@ -118,6 +130,7 @@ const GlobalSitesMap: React.FC<IGlobalSitesMapProps> = ({
               </Tooltip>
             </Marker>
           ))}
+          <MapResizeHandler />
           <FitBounds pins={validPins} singleCountryIso={singleCountryIso} />
         </MapContainer>
       </div>

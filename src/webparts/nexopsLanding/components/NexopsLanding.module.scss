@@ -22,6 +22,19 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 
 :global *, :global *::before, :global *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+// This webpart's own host page (e.g. "NexOpsDev - Home") has other elements below our .root in
+// the real page DOM — a comments placeholder and the site footer — that can push the page's true
+// height past one viewport. .root's own height:100vh/overflow:hidden only constrains itself, not
+// the actual page, so the browser then draws its own native, CSS-unreachable scrollbar on the
+// page. Hiding it here (this app's own scrollable regions — .mainArea, .sidebar, etc. — already
+// keep working via their own overflow-y:auto) matches the same fix applied to NexopsDms.
+:global(html), :global(body) {
+  overflow: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 .root {
   display       : flex;
   flex-direction: column;
@@ -83,7 +96,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   font-size    : 13px;
   font-weight  : 500;
   cursor       : pointer;
-  border-radius: 6px;
+  border-radius: 0;
   white-space  : nowrap;
   transition   : color 0.13s, background 0.13s;
   position     : relative;
@@ -101,7 +114,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
     right        : 12px;
     height       : 2px;
     background   : $accent;
-    border-radius: 1px;
+    border-radius: 0;
   }
 }
 
@@ -113,7 +126,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   gap          : 8px;
   background   : $primary;
   border       : 1px solid rgba($white, 0.15);
-  border-radius: 22px;
+  border-radius: 0;
   padding      : 5px 14px;
   color        : rgba($white, 0.55);
   width        : 290px;
@@ -170,7 +183,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   align-items  : center;
   gap          : 9px;
   padding      : 4px 8px 4px 4px;
-  border-radius: 22px;
+  border-radius: 0;
   cursor       : pointer;
   color        : rgba($white, 0.8);
   transition   : background 0.13s;
@@ -196,11 +209,19 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .userRole { font-size: 10.5px; color: rgba($white, 0.55); white-space: nowrap; }
 
 // ── BODY ROW ──────────────────────────────────────────────────────────────────
-.bodyRow  { display: flex; flex: 1; overflow: hidden; }
+// min-height:0 on every flex child in this vertical chain (root → bodyRow → sidebar/mainArea)
+// matters more than it looks: flex items default to min-height:auto, not 0, so a tall child
+// (e.g. the sidebar once it has a lot of top-level items) refuses to shrink and instead forces
+// its ancestors taller than the 100vh .root allows — pushing the whole PAGE to scroll, which
+// slides the sidebar's top edge up underneath the App Customizer's fixed nav bar. With
+// min-height:0 set, each level properly respects its constrained height and scrolls
+// internally (overflow-y:auto) instead.
+.bodyRow  { display: flex; flex: 1; overflow: hidden; min-height: 0; }
 
 .mainArea {
   flex           : 1;
   min-width      : 0;
+  min-height     : 0;
   display        : flex;
   flex-direction : column;
   overflow-y     : auto;
@@ -210,23 +231,62 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 }
 
 .colsRow         { display: flex; flex: 1; }
+// All component-to-component gaps on this page (map↔news, news↔events column,
+// announcements↔snapshot, row↔row, and card↔card within a column) are kept at this same
+// 8px rhythm — see .colPad's split padding below for how the horizontal ones add up to 8px too.
 .leftMidWrapper  { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.heroRow         { display: flex; align-items: stretch; flex-shrink: 0; }
-.leftMidCols     { display: flex; flex: 1; gap: 6px; }
+.heroRow         { display: flex; align-items: stretch; flex-shrink: 0; padding-right: 4px; }
+.leftMidCols     { display: flex; flex: 1; gap: 0; }
 .heroSpacer      { height: 240px; flex-shrink: 0; display: block; }
 
 // ── SIDEBAR ───────────────────────────────────────────────────────────────────
 .sidebar {
   width          : 190px;
   min-width      : 190px;
+  min-height     : 0;
   flex-shrink    : 0;
   background     : $white;
   border-right   : 1px solid $border;
   display        : flex;
   flex-direction : column;
   overflow-y     : auto;
-  scrollbar-width: thin;
-  scrollbar-color: $border transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+// ── DATA CENTER SELECTOR ───────────────────────────────────────────────────────
+.dcSelector { padding:12px 12px 4px; flex-shrink:0; position:relative; }
+.dcSelectorCard {
+  display:flex; align-items:center; gap:10px; width:100%; padding:8px;
+  background:$bg-soft; border:1px solid $border; cursor:pointer;
+  font-family:$font; text-align:left; transition:border-color 0.13s;
+  &:hover { border-color:$text-3; }
+}
+.dcThumb { width:34px; height:34px; flex-shrink:0; background-size:cover; background-position:center; }
+.dcSelectorBody { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.dcCode  { font-size:12.5px; font-weight:700; color:$text-1; line-height:1.25; }
+.dcPlace { font-size:10.5px; color:$text-4; line-height:1.25; }
+.dcChevron     { display:flex; align-items:center; color:$text-4; transition:transform 0.15s; flex-shrink:0; }
+.dcChevronOpen { transform:rotate(180deg); }
+.dcDropdown {
+  position:absolute; left:12px; right:12px; top:100%; margin-top:2px; background:$white;
+  border:1px solid $border; box-shadow:0 8px 20px rgba(0,0,0,0.12); z-index:15;
+  max-height:220px; overflow-y:auto;
+  scrollbar-width:none; -ms-overflow-style:none;
+  &::-webkit-scrollbar { display:none; }
+}
+.dcDropdownItem {
+  display:flex; align-items:center; gap:10px; width:100%; padding:8px;
+  background:transparent; border:none; border-bottom:1px solid $border;
+  cursor:pointer; font-family:$font; text-align:left; transition:background 0.13s;
+  &:last-child { border-bottom:none; }
+  &:hover { background:$white; filter:brightness(0.98); }
+}
+.dcDropdownItemActive { background:rgba($accent,0.1); }
+.dcNoneCard {
+  display:flex; align-items:center; gap:8px; padding:10px 8px;
+  background:$bg-soft; border:1px solid $border; color:$text-4; font-size:12px; font-style:italic;
 }
 
 .navList   { list-style: none; padding: 8px 8px 4px; flex-shrink: 0; }
@@ -239,7 +299,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   padding       : 9px 10px 9px 14px;
   background    : transparent;
   border        : none;
-  border-radius : 7px;
+  border-radius : 0;
   cursor        : pointer;
   position      : relative;
   color         : $text-3;
@@ -249,28 +309,78 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   text-align    : left;
   transition    : background 0.14s, color 0.14s;
   margin-bottom : 1px;
-  &:hover { background: rgba($blue-700, 0.05); color: $text-1; }
+  &:hover { background: rgba($accent, 0.08); color: $text-1; }
 }
 
 .navActive {
-  background  : rgba($blue-700, 0.08);
-  color       : $blue-700;
+  background  : rgba($accent, 0.12);
+  color       : $primary;
   font-weight : 600;
-  border-left : 3px solid $blue-700;
+  border-left : 3px solid $accent;
   padding-left: 11px;
-  .navIcon { color: $blue-700; }
+  .navIcon { color: $accent; }
 }
 
 .activeBar  { display: none; }
 .navIcon    { display: flex; align-items: center; flex-shrink: 0; color: $text-4; transition: color 0.14s; }
+.navIconImg { width: 15px; height: 15px; object-fit: contain; display: block; flex-shrink: 0; }
 .navLabel   { flex: 1; }
+
+// A nav item with children — clicking it toggles a flyout to the right instead of navigating.
+// The flyout itself is portaled to document.body (see SidebarNavGroup) rather than living as a
+// CSS descendant here, so it isn't clipped by the sidebar's own overflow-y:auto scroll region —
+// it's shown/hidden by React state (click to open, click outside to close), positioned via
+// inline top/left computed from the trigger's actual on-screen position (position:fixed).
+.navGroup { position: relative; }
+.navGroup > .navItem { cursor: pointer; }
+.navGroup > .navItem:hover { background: rgba($accent, 0.08); color: $text-1; }
+.navGroupChevron {
+  display: flex; align-items: center; flex-shrink: 0; color: $text-4;
+  transition: transform 0.15s, color 0.15s;
+}
+.navGroupTriggerOpen { background: rgba($accent, 0.12); color: $text-1; }
+.navGroupChevronOpen { color: $accent; transform: translateX(1px); }
+// A top-level group's mega menu: one wide panel, one column per SubParent category, every
+// link visible at once instead of a nested flyout-within-flyout.
+.megaPanel {
+  display: flex; align-items: flex-start;
+  position: fixed;
+  background: $white; border: 1px solid $border; box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  z-index: 1000; padding: 14px 0;
+  max-width: min(760px, calc(100vw - 32px));
+  // Hard cap so a tall panel scrolls internally instead of ever running past the bottom of the
+  // screen or up behind the App Customizer's top bar (~48px, reserved via the 56px clamp in JS).
+  // Scrollbar hidden, same treatment as .sidebar/.mainArea elsewhere.
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+.megaCol {
+  min-width: 190px; flex: 1; padding: 0 18px; border-right: 1px solid $border;
+  &:last-child { border-right: none; }
+}
+.megaColTitle {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: $text-4; margin-bottom: 8px; padding: 0 8px;
+}
+.megaColList { display: flex; flex-direction: column; list-style: none; }
+.megaLink {
+  display: block; width: 100%; text-align: left; background: transparent; border: none;
+  padding: 7px 8px; border-radius: 0; font-family: $font; font-size: 12.5px; color: $text-2;
+  cursor: pointer; transition: background 0.13s, color 0.13s;
+  &:hover { background: rgba($accent, 0.08); color: $text-1; }
+}
+.megaLinkActive { color: $primary; font-weight: 600; background: rgba($accent, 0.12); }
 
 .navBadge {
   background     : $blue-700;
   color          : $white;
   font-size      : 9.5px;
   font-weight    : 700;
-  border-radius  : 10px;
+  border-radius  : 0;
   padding        : 1px 6px;
   display        : flex;
   align-items    : center;
@@ -298,7 +408,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   font-size    : 12px;
   cursor       : pointer;
   text-align   : left;
-  border-radius: 5px;
+  border-radius: 0;
   width        : 100%;
   transition   : color 0.13s, background 0.13s;
   &:hover { color: $text-1; background: $bg-soft; }
@@ -307,7 +417,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .feedbackBox {
   margin       : auto 10px 16px;
   background   : $primary;
-  border-radius: 10px;
+  border-radius: 0;
   padding      : 14px;
   flex-shrink  : 0;
 }
@@ -319,7 +429,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   background   : $accent;
   color        : $primary;
   border       : none;
-  border-radius: 6px;
+  border-radius: 0;
   font-family  : $font;
   font-size    : 12px;
   font-weight  : 700;
@@ -335,14 +445,17 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .midCol {
   width: 320px; min-width: 320px; flex-shrink: 0;
   display: flex; flex-direction: column;
-  border-left: 1px solid $border; overflow: visible;
+  overflow: visible;
 }
 .rightCol {
   width: 280px; min-width: 280px; flex-shrink: 0;
   display: flex; flex-direction: column;
-  border-left: 1px solid $border; overflow: visible;
+  overflow: visible;
 }
-.colPad { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+// Split padding: 8px top/bottom keeps this column's first/last card in the same vertical
+// rhythm as the row-to-row gap above; 4px left/right means two adjacent columns (each with
+// their own .colPad) add up to the same 8px gap as everywhere else, instead of doubling it.
+.colPad { padding: 8px 4px; display: flex; flex-direction: column; }
 
 // ── HERO ──────────────────────────────────────────────────────────────────────
 .hero {
@@ -364,16 +477,16 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   position     : absolute;
   bottom       : 0;
   background   : linear-gradient(180deg, rgba($navy-700,0.55) 0%, rgba($primary,0.92) 100%);
-  border-radius: 2px 2px 0 0;
+  border-radius: 0;
 }
 .tower { position: absolute; right: 14%; bottom: 0; width: 60px; z-index: 2; }
 .towerBody {
   width: 60px; height: 180px;
   background: linear-gradient(180deg, rgba($navy-600,0.4) 0%, rgba($primary,0.85) 100%);
-  border-radius: 4px 4px 0 0; position: relative;
+  border-radius: 0; position: relative;
   &::before, &::after {
     content: ''; position: absolute;
-    background: rgba($accent, 0.12); border-radius: 2px;
+    background: rgba($accent, 0.12); border-radius: 0;
   }
   &::before { width:8px;height:8px;top:20px;left:8px; box-shadow:0 16px 0 rgba($accent,0.12),0 32px 0 rgba($accent,0.08); }
   &::after  { width:8px;height:8px;top:20px;right:8px; box-shadow:0 16px 0 rgba($accent,0.12),0 32px 0 rgba($accent,0.08); }
@@ -383,25 +496,42 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   margin:0 auto; box-shadow:0 0 8px 3px rgba($accent,0.4);
 }
 .heroInner  { position:relative; z-index:3; display:flex; align-items:stretch; min-height:240px; height:100%; }
-.heroContent { flex:1; padding:32px 28px 28px; max-width:460px; display:flex; flex-direction:column; }
+// Vertically centered rather than pinned to the top: the hero box stretches to match
+// Announcements' height (which grows with item count), so without this the text block would
+// sit at the top with a growing dead gap below it, reading as an undersized banner.
+.heroContent { flex:1; padding:32px 28px 28px; max-width:460px; display:flex; flex-direction:column; justify-content:center; }
 .heroWelcome { font-size:12.5px; color:rgba($white,0.6); margin-bottom:4px; }
 .heroTitle   { font-size:36px; font-weight:800; line-height:1.1; margin-bottom:10px; letter-spacing:-0.5px; }
 .heroTitleLime  { color:$accent; display:inline; }
 .heroTitleWhite { color:$white; display:inline; }
+.heroApproverRow {
+  display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11.5px; color:rgba($white,0.65);
+  margin-bottom:8px;
+  strong { color:$white; font-weight:600; }
+}
 .heroSubtitle   { font-size:13px; color:rgba($white,0.65); line-height:1.6; }
-.heroBtns       { display:flex; gap:12px; margin-top:20px; }
+.heroBtns       { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
 .heroBtn {
-  padding:10px 22px; border-radius:7px; font-family:$font; font-weight:700; font-size:13px;
+  padding:8px 16px; border-radius:0; font-family:$font; font-weight:700; font-size:12px;
   cursor:pointer; transition:background 0.13s, transform 0.13s;
   &:hover { transform:translateY(-1px); }
 }
 .heroBtnFilled  { background:$accent; color:$primary; border:none; &:hover{background:$lime-600;} }
-.heroBtnOutline { background:transparent; color:$white; border:2px solid rgba($white,0.7); text-decoration:none; display:inline-flex; align-items:center; &:hover{background:rgba($white,0.1);} }
+.heroBtnOutline { background:transparent; color:$white; border:1.5px solid rgba($white,0.7); text-decoration:none; display:inline-flex; align-items:center; &:hover{background:rgba($white,0.1);} }
 
 // ── ANNOUNCEMENTS PANEL ───────────────────────────────────────────────────────
 .announcementsPanel {
-  width:320px; min-width:320px; flex-shrink:0; background:$white;
-  border-left:1px solid $border; display:flex; flex-direction:column; padding:14px 14px 10px;
+  width:320px; min-width:320px; flex-shrink:0; background:$primary;
+  display:flex; flex-direction:column; padding:14px 14px 10px;
+
+  // Overrides for the shared item classes below — scoped to this panel only, so the
+  // "View All" modal (which reuses the same classes on a white background) stays untouched.
+  .announcementsTitle { color:$white; }
+  .announcementItem   { border-bottom-color:rgba($white,0.12); }
+  .announcementIcon   { background:rgba($white,0.1); color:$accent; }
+  .announcementTitle  { color:$white; }
+  .announcementText   { color:rgba($white,0.65); }
+  .announcementTime   { color:rgba($white,0.45); }
 }
 .announcementsHeader {
   display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;
@@ -420,7 +550,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   &:last-child { border-bottom:none; }
 }
 .announcementIcon {
-  width:32px; height:32px; border-radius:8px; background:rgba($primary,0.07);
+  width:32px; height:32px; border-radius:0; background:rgba($primary,0.07);
   display:flex; align-items:center; justify-content:center; color:$blue-700; flex-shrink:0;
 }
 .announcementBody  { flex:1; min-width:0; }
@@ -430,7 +560,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 
 // ── CARD ──────────────────────────────────────────────────────────────────────
 .card {
-  background:$white; border:1px solid $border; border-radius:12px;
+  background:$white; border:1px solid $border; border-radius:0;
   padding:16px; box-shadow:0 1px 4px rgba($primary,0.05);
 }
 .colCard { flex:1; }
@@ -446,7 +576,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .mapRow     { display:flex; gap:12px; align-items:flex-start; }
 .mapWrap    { flex:1; min-width:0; }
 .worldMapSvg {
-  width:100%; height:auto; border-radius:6px; background:$bg-soft;
+  width:100%; height:auto; border-radius:0; background:$bg-soft;
   border:1px solid $border; padding:6px; display:block;
 }
 .pinMapWrap {
@@ -458,19 +588,20 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .mapStage {
   position:relative;
   width:100%;
-  // 3:4 aspect ratio via the padding-bottom trick — Leaflet needs an explicit pixel height
-  // (unlike the old inline SVG, which sized this box implicitly through its own intrinsic ratio).
-  padding-bottom:75%;
-  height:0;
-  border-radius:6px;
+  // Fixed height (not padding-bottom % of width) — .mapWrap is a flex:1 column, so its width
+  // grows with whatever CSS-px space the browser frees up (e.g. zooming out), and a %-based
+  // height would keep compounding that growth into an ever-taller map. A flat height keeps
+  // the map's size stable regardless of browser zoom; width still stretches normally.
+  height:240px;
+  border-radius:0;
   border:1px solid #94A3B8;
-  background:#EEF2F8;
+  background:#0B3D6B;
   overflow:hidden;
 }
 .leafletContainer {
   position:absolute; inset:0;
   width:100%; height:100%;
-  background:#EEF2F8;
+  background:#0B3D6B;
   font-family:$font;
 }
 // Custom teardrop markers replace Leaflet's default icon chrome entirely.
@@ -548,7 +679,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   }
 }
 .pinMapSvg {
-  width:100%; height:auto; display:block; border-radius:6px;
+  width:100%; height:auto; display:block; border-radius:0;
   background:$white; border:1px solid $border;
 }
 .mapPin {
@@ -557,7 +688,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 }
 .mapPinTooltip {
   position:absolute; top:8px; left:8px; z-index:2;
-  background:$primary; color:$white; border-radius:8px;
+  background:$primary; color:$white; border-radius:0;
   padding:10px 12px; min-width:170px;
   box-shadow:0 4px 16px rgba(0,0,0,0.18);
   pointer-events:none;
@@ -568,7 +699,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   background:$primary !important;
   color:$white !important;
   border:none !important;
-  border-radius:8px !important;
+  border-radius:0 !important;
   padding:6px 10px !important;
   font-size:12px !important;
   font-weight:600 !important;
@@ -605,10 +736,12 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .mapStatCount { font-weight:700; color:$text-1; margin-left:auto; }
 
 // ── KEY HIGHLIGHTS ────────────────────────────────────────────────────────────
-.hlRow  { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+.hlRow  { display:grid; grid-template-columns:repeat(5,1fr); gap:13px; height:110px; }
 .hlCard {
+  height:100%; box-sizing:border-box;
+  display:flex; flex-direction:column; justify-content:center;
   text-align:center; padding:12px 8px 10px; background:$bg-soft;
-  border:1px solid $border; border-radius:10px; transition:border-color 0.13s, box-shadow 0.13s;
+  border:1px solid $border; border-radius:0; transition:border-color 0.13s, box-shadow 0.13s;
   &:hover { border-color:$accent; box-shadow:0 0 0 3px rgba($accent,0.1); }
 }
 .hlValue    { font-size:22px; font-weight:700; color:$text-1; line-height:1; margin-bottom:2px; }
@@ -617,17 +750,20 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .hlCardSub  { font-size:10px; color:$text-4; margin-bottom:6px; }
 
 // ── OPERATIONAL SNAPSHOT ──────────────────────────────────────────────────────
-// .hero/.heroInner are fixed at min-height:240px — a known constant, not a guess.
-// Pinning this card to that same exact height (instead of shrinking its own content
-// and hoping it lands close) guarantees the two line up whenever Announcements is at
-// its own 240px baseline (few items). Content is compacted below to comfortably fit
-// with room to spare; justify-content pushes "Go to Dashboard" to the bottom to use
-// the leftover space instead of leaving a blank gap in the middle.
-.snapCardOuter { padding:10px; height:240px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
+// This card's real height comes from an inline style set in NexopsLanding.tsx (measured live
+// from .heroRow, minus .colPad's own 8px top padding — .heroRow itself has none — so this
+// card's bottom edge lands on the same line as Announcements' bottom edge). min-height here is
+// only a pre-measurement fallback so the card isn't 0-height for one frame before that JS runs.
+.snapCardOuter { padding:10px; min-height:150px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
+// Upcoming Events sits right below Snapshot in the same .colPad stack, but NexOps News (which
+// it should line up with) starts a row lower on the left side, inside ITS OWN .colPad — adding
+// another 8px of top padding that this side's flat stack doesn't get. This nudges Upcoming
+// Events down by that same 8px so the two land on the same line.
+.eventsCardOffset { margin-top: 8px; }
 .snapHeader  { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
 .snapDropdown {
   display:inline-flex; align-items:center; gap:3px; background:$bg-soft;
-  border:1px solid $border; border-radius:6px; padding:3px 8px;
+  border:1px solid $border; border-radius:0; padding:3px 8px;
   font-family:$font; font-size:11px; color:$text-3; cursor:pointer; transition:border-color 0.13s;
   &:hover { border-color:$text-3; }
 }
@@ -642,7 +778,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .snapCard {
   background   : $bg-soft;
   border       : 1px solid $border;
-  border-radius: 10px;
+  border-radius: 0;
   padding      : 6px 7px;
   display      : flex;
   flex-direction: column;
@@ -667,8 +803,13 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 }
 
 // ── NEXOPS NEWS ───────────────────────────────────────────────────────────────
+// Reserves the height of a "full" card (1 featured + 3 small items) so the card doesn't shrink
+// when there are fewer articles — loading/empty states land in the same fixed-height box too.
+.newsCardBody { min-height:415px; }
 .featuredNews {
-  position:relative; border-radius:10px; overflow:hidden; min-height:200px;
+  // Shrunk from 200px so NexOps News' total height lines up with the Key Highlights (left)
+  // and Request Portal (right) columns, which already land on the same baseline as each other.
+  position:relative; border-radius:0; overflow:hidden; min-height:180px;
   margin-bottom:12px;
   background:linear-gradient(140deg,#0A1628 0%,#131E3A 55%,#0D2040 100%);
   display:flex; flex-direction:column; justify-content:flex-end; padding:16px;
@@ -677,11 +818,14 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 }
 .featuredBadge {
   position:absolute; top:12px; left:12px; background:$accent; color:$primary;
-  font-size:10px; font-weight:700; padding:3px 10px; border-radius:4px; letter-spacing:0.5px;
+  font-size:10px; font-weight:700; padding:3px 10px; border-radius:0; letter-spacing:0.5px;
 }
 .featuredContent { position:relative; z-index:1; }
 .featuredTitle   { font-size:20px; font-weight:700; color:$white; line-height:1.2; margin-bottom:6px; }
-.featuredSub     { font-size:12px; color:rgba($white,0.75); line-height:1.5; }
+.featuredSub     {
+  font-size:12px; color:rgba($white,0.75); line-height:1.5;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
 
 .newsSmallList { display:flex; flex-direction:column; }
 .newsSmall {
@@ -690,7 +834,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   &:hover .newsTitle { color:$blue-700; }
 }
 .newsSmallThumb {
-  width:72px; height:54px; border-radius:6px; flex-shrink:0;
+  width:72px; height:54px; border-radius:0; flex-shrink:0;
   background:linear-gradient(135deg,#0A1628,#1a2848);
 }
 .newsThumb0 { background:linear-gradient(135deg,#0A1628,#1a2848); }
@@ -698,18 +842,24 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .newsThumb2 { background:linear-gradient(135deg,#1a0a28,#22103a); }
 .newsSmallBody { flex:1; display:flex; flex-direction:column; gap:2px; }
 .newsTitle     { font-size:12.5px; font-weight:600; color:$text-1; line-height:1.3; transition:color 0.13s; }
-.newsExcerpt   { font-size:11px; color:$text-3; line-height:1.4; }
+.newsExcerpt   {
+  font-size:11px; color:$text-3; line-height:1.4;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
 .newsTime      { font-size:10.5px; color:$text-4; margin-top:2px; }
 
 // ── UPCOMING EVENTS ───────────────────────────────────────────────────────────
+// Reserves the height of a "full" card (3 events) so it doesn't shrink with fewer upcoming
+// events — loading/empty states land in the same fixed-height box, above the "View All" button.
+.eventsCardBody { min-height:220px; }
 .eventList  { display:flex; flex-direction:column; gap:8px; margin-bottom:6px; }
 .eventItem  {
   display:flex; gap:10px; align-items:flex-start; padding:8px;
-  border-radius:8px; cursor:pointer; transition:background 0.13s;
+  border-radius:0; cursor:pointer; transition:background 0.13s;
   &:hover { background:$bg-soft; }
 }
 .eventDate {
-  min-width:44px; width:44px; height:52px; border-radius:8px;
+  min-width:44px; width:44px; height:52px; border-radius:0;
   background:rgba($primary,0.06); border:1px solid rgba($primary,0.12);
   display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0;
 }
@@ -720,7 +870,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .eventLocation { display:flex; align-items:center; gap:3px; font-size:10.5px; color:$text-4; }
 .viewAllEventsBtn {
   width:100%; margin-top:8px; padding:9px; background:$white; border:1px solid $border;
-  border-radius:7px; font-family:$font; color:$text-2; font-size:12.5px; font-weight:600;
+  border-radius:0; font-family:$font; color:$text-2; font-size:12.5px; font-weight:600;
   cursor:pointer; transition:background 0.13s, border-color 0.13s;
   &:hover { background:$bg-soft; border-color:$text-3; }
 }
@@ -730,13 +880,13 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px;
 }
 .rpIcon {
-  width:40px; height:40px; background:rgba($accent,0.12); border-radius:8px;
+  width:40px; height:40px; background:rgba($accent,0.12); border-radius:0;
   display:flex; align-items:center; justify-content:center; color:$accent; flex-shrink:0;
 }
 .rpDesc { font-size:11.5px; color:$text-3; line-height:1.5; margin-top:4px; }
 .rpCta {
   display:block; width:100%; padding:10px 0; background:$accent; color:$primary;
-  border:none; border-radius:7px; font-family:$font; font-size:13px; font-weight:700;
+  border:none; border-radius:0; font-family:$font; font-size:13px; font-weight:700;
   cursor:pointer; text-align:center; text-decoration:none; transition:background 0.13s;
   &:hover { background:$lime-600; }
 }
@@ -744,14 +894,14 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 // ── GLOBAL FOOTPRINT ──────────────────────────────────────────────────────────
 .fpSection {
   background:$primary; padding:20px 16px; display:flex; align-items:center;
-  gap:12px; flex-shrink:0; width:100%;
+  gap:12px; flex-shrink:0; width:100%; margin-top:8px;
 }
 .fpSectionLeft   { min-width:152px; max-width:152px; flex-shrink:0; }
 .fpSectionTitle  { font-size:16px; font-weight:700; color:$white; line-height:1.3; margin-bottom:8px; }
 .fpSectionSub    { font-size:11px; color:rgba($white,0.65); line-height:1.5; margin-bottom:14px; }
 .fpViewAllBtn {
   padding:8px 16px; background:transparent; color:$accent; border:1.5px solid $accent;
-  border-radius:6px; font-family:$font; font-size:12px; font-weight:600; cursor:pointer; transition:background 0.13s;
+  border-radius:0; font-family:$font; font-size:12px; font-weight:600; cursor:pointer; transition:background 0.13s;
   &:hover { background:rgba($accent,0.1); }
 }
 .fpSectionCards {
@@ -766,14 +916,20 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
   &:hover { background:rgba($white,0.28); }
 }
 .fpSiteCard {
-  flex:1; min-width:148px; max-width:220px; min-height:185px; border-radius:10px;
+  flex:1; min-width:148px; max-width:220px; min-height:185px; border-radius:0;
   overflow:hidden; position:relative; cursor:pointer; display:flex;
   flex-direction:column; justify-content:flex-end; flex-shrink:0; transition:transform 0.18s;
   &:hover { transform:translateY(-2px); }
 }
+// Large, low-opacity line-art watermark standing in for a real per-category photo
+// (data center racks / crane / blueprint) — sits above the gradient, below the text content.
+.fpWatermark {
+  position:absolute; right:-8px; bottom:-8px; width:104px; height:104px;
+  color:rgba($white,0.16); z-index:1; pointer-events:none;
+}
 .fpStatusBadge {
   position:absolute; top:10px; left:10px; font-size:9px; font-weight:700;
-  padding:3px 8px; border-radius:4px; text-transform:uppercase; letter-spacing:0.4px; z-index:2; white-space:nowrap;
+  padding:3px 8px; border-radius:0; text-transform:uppercase; letter-spacing:0.4px; z-index:2; white-space:nowrap;
 }
 .fpStatusOp     { background:$green-600; color:$white; }
 .fpStatusUnder  { background:$amber;     color:$white; }
@@ -819,7 +975,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .contentFrameOpenBtn {
   background   : transparent;
   border       : 1px solid $border;
-  border-radius: 6px;
+  border-radius: 0;
   padding      : 6px 14px;
   font-family  : $font;
   font-size    : 12px;
@@ -843,7 +999,7 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 
 .underConstructionCard {
   background   : $white;
-  border-radius: 12px;
+  border-radius: 0;
   width        : 100%;
   max-width    : 520px;
   box-shadow   : 0 4px 24px rgba(0, 0, 0, 0.08);
@@ -916,3 +1072,259 @@ $font       : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-ser
 .sidebarLogo { padding:16px 14px 12px; border-bottom:1px solid $border; flex-shrink:0; }
 .loadingText { font-size:12px; color:$text-4; text-align:center; padding:16px 0; }
 .emptyText   { font-size:12px; color:$text-4; text-align:center; padding:16px 0; font-style:italic; }
+
+// ── ORG CHART & NEWS PAGES ──────────────────────────────────────────────────────
+.ocPage {
+  flex:1; width:100%; max-width:900px; margin:0 auto; box-sizing:border-box; padding:28px 32px;
+}
+// Content Hub needs more room than the Org Chart's centered person-card layout — full-bleed
+// (minus page padding) instead of capped at 900px, so its tab/list rows aren't squeezed narrow.
+.nuPage {
+  flex:1; width:100%; max-width:1240px; margin:0 auto; box-sizing:border-box; padding:28px 32px;
+}
+.ocHeader   { margin-bottom:20px; }
+.ocTitle    { font-size:20px; font-weight:700; color:$text-1; margin:14px 0 4px; }
+.ocSubtitle { font-size:12.5px; color:$text-3; }
+
+.ocSearchWrap {
+  position:relative; margin-bottom:24px; max-width:420px;
+}
+.ocSearchInput {
+  width:100%; box-sizing:border-box; padding:10px 14px; border:1px solid $border; border-radius:0;
+  font-family:$font; font-size:13px; color:$text-1; outline:none; transition:border-color 0.13s;
+  &:focus { border-color:$accent; }
+  &::placeholder { color:$text-4; }
+}
+.ocSearchStatus { position:absolute; right:14px; top:11px; font-size:11px; color:$text-4; }
+.ocSearchResults {
+  position:absolute; top:calc(100% + 4px); left:0; right:0; background:$white; border:1px solid $border;
+  border-radius:0; box-shadow:0 8px 24px rgba(0,0,0,0.12); z-index:20; overflow-y:auto; max-height:280px;
+  scrollbar-width:none; -ms-overflow-style:none;
+  &::-webkit-scrollbar { display:none; }
+}
+.ocSearchResultRow {
+  display:flex; align-items:center; gap:10px; width:100%; padding:8px 12px; background:transparent; border:none;
+  cursor:pointer; text-align:left; font-family:$font; transition:background 0.13s;
+  &:hover { background:$bg-soft; }
+}
+.ocSearchResultBody { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.ocSearchResultName { font-size:12.5px; font-weight:600; color:$text-1; }
+.ocSearchResultJob  { font-size:11px; color:$text-4; }
+
+.ocChain           { display:flex; flex-direction:column; align-items:center; gap:0; }
+.ocChainConnector  { width:2px; height:20px; background:$border; }
+.ocPersonCard {
+  display:flex; align-items:center; gap:14px; width:100%; max-width:420px; padding:14px 16px;
+  background:$white; border:1px solid $border; border-radius:0; box-shadow:0 1px 4px rgba($primary,0.05);
+}
+.ocPersonCardActive { border-color:$accent; box-shadow:0 0 0 3px rgba($accent,0.14); }
+.ocAvatarImg, .ocAvatarInitials { border-radius:50%; flex-shrink:0; object-fit:cover; }
+.ocAvatarImg      { border:2px solid $border; }
+.ocAvatarInitials {
+  background:$primary; color:$white; font-weight:700; display:flex; align-items:center; justify-content:center;
+}
+.ocPersonBody { min-width:0; }
+.ocPersonName { font-size:13.5px; font-weight:700; color:$text-1; line-height:1.3; }
+.ocPersonJob  { font-size:11.5px; color:$text-3; margin-top:2px; }
+.ocPersonDept { font-size:11px; color:$text-4; margin-top:1px; }
+
+.nuFilterRow { display:flex; gap:8px; margin-bottom:18px; }
+.nuFilterBtn {
+  padding:7px 16px; border-radius:0; border:1px solid $border; background:$white; color:$text-3;
+  font-family:$font; font-size:12.5px; font-weight:600; cursor:pointer;
+  transition:background 0.13s, border-color 0.13s, color 0.13s;
+  &:hover { border-color:$text-3; }
+}
+.nuFilterBtnActive { background:$primary; border-color:$primary; color:$white; }
+
+.nuList { display:flex; flex-direction:column; gap:8px; }
+.nuRow {
+  display:flex; align-items:flex-start; gap:12px; padding:14px 16px; background:$white; border:1px solid $border;
+  border-radius:0; text-decoration:none; transition:border-color 0.13s, box-shadow 0.13s;
+  &:hover { border-color:$accent; box-shadow:0 0 0 3px rgba($accent,0.08); }
+}
+.nuRowIcon {
+  width:34px; height:34px; border-radius:0; background:rgba($primary,0.07); color:$blue-700; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; margin-top:1px;
+}
+.nuRowBody     { flex:1; min-width:0; }
+.nuRowHead     { display:flex; align-items:center; gap:8px; }
+.nuRowTitle    { font-size:13px; font-weight:600; color:$text-1; line-height:1.35; }
+.nuRowTag {
+  font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; color:$text-4;
+  background:$bg-soft; border:1px solid $border; border-radius:0; padding:1px 6px; flex-shrink:0;
+}
+.nuRowSubtitle { font-size:11.5px; color:$text-3; line-height:1.4; margin-top:3px; }
+.nuRowTime     { font-size:10.5px; color:$text-4; white-space:nowrap; flex-shrink:0; margin-top:2px; }
+
+// Premium, image-forward News card — same visual language as the Overview page's featured
+// news banner (dark gradient thumb + badge), scaled down into a list row.
+.nuNewsCard {
+  display:flex; align-items:stretch; gap:16px; padding:12px; background:$white; border:1px solid $border;
+  border-radius:0; text-decoration:none; transition:border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  &:hover {
+    border-color:$accent; box-shadow:0 6px 20px rgba($primary,0.12); transform:translateY(-2px);
+    .nuNewsThumb { transform:scale(1.03); }
+  }
+}
+.nuNewsThumb {
+  position:relative; width:180px; min-width:180px; height:118px; border-radius:0; overflow:hidden;
+  flex-shrink:0; transition:transform 0.25s;
+}
+.nuNewsBadge {
+  position:absolute; top:8px; left:8px; background:$accent; color:$primary;
+  font-size:9px; font-weight:700; padding:3px 9px; border-radius:0; letter-spacing:0.5px; text-transform:uppercase;
+}
+.nuNewsBody  { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:2px 4px; }
+.nuNewsTitle {
+  font-size:15px; font-weight:700; color:$text-1; line-height:1.3;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
+.nuNewsExcerpt {
+  font-size:12px; color:$text-3; line-height:1.5;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
+.nuNewsTime { font-size:10.5px; color:$text-4; margin-top:2px; }
+
+// Scroll containers that are styled inline everywhere else (SimpleListModal, GlobalFootprint's
+// "All Sites" popover) still need this rule as a real CSS class — ::-webkit-scrollbar can't be
+// expressed via the style attribute.
+.hiddenScrollY {
+  overflow-y:auto;
+  scrollbar-width:none; -ms-overflow-style:none;
+  &::-webkit-scrollbar { display:none; }
+}
+
+// Author-only Data Center assign badge, floated over the top-right corner of the news card.
+.nuNewsCardWrap { position:relative; }
+.nuDcAssign     { position:absolute; top:8px; right:8px; z-index:2; }
+.nuDcAssignBtn {
+  background:rgba($primary,0.85); color:$white; border:none; padding:4px 10px;
+  font-family:$font; font-size:10px; font-weight:600; cursor:pointer; transition:background 0.13s;
+  &:hover { background:$primary; }
+}
+.nuDcAssignMenu {
+  position:absolute; top:100%; right:0; margin-top:2px; background:$white; border:1px solid $border;
+  box-shadow:0 8px 20px rgba(0,0,0,0.15); min-width:140px; z-index:3; max-height:200px; overflow-y:auto;
+  scrollbar-width:none; -ms-overflow-style:none;
+  &::-webkit-scrollbar { display:none; }
+}
+.nuDcAssignMenuItem {
+  display:block; width:100%; padding:8px 12px; background:transparent; border:none; border-bottom:1px solid $border;
+  cursor:pointer; font-family:$font; font-size:12px; color:$text-2; text-align:left; transition:background 0.13s;
+  &:last-child { border-bottom:none; }
+  &:hover { background:$bg-soft; }
+}
+
+// ── CONTENT HUB — consolidated Announcements/Events/News CRUD, Submit Content page only ────
+
+// Dark banner header (icon + title/subtitle), sits above the hub card — mirrors the reference
+// "Content Request Board" page header.
+.chBanner {
+  display:flex; align-items:center; gap:14px; background:$primary; border-radius:16px;
+  padding:18px 24px; margin:14px 0 20px; box-shadow:0 6px 24px rgba($primary,0.18);
+}
+.chBannerIcon {
+  width:44px; height:44px; border-radius:12px; background:rgba($white,0.12); flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:20px;
+}
+.chBannerText     { min-width:0; }
+.chBannerTitle    { font-size:18px; font-weight:700; color:$white; margin-bottom:3px; }
+.chBannerSubtitle { font-size:12px; color:rgba($white,0.65); }
+
+.chHub {
+  background:$white; border:1px solid $border; border-radius:16px; padding:24px;
+  box-shadow:0 4px 20px rgba($primary,0.06);
+}
+
+.chTabRow { display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.chTabBtn {
+  display:flex; align-items:center; gap:8px;
+  padding:8px 18px; border-radius:999px; border:1.5px solid $border; background:$white; color:$text-3;
+  font-family:$font; font-size:12.5px; font-weight:600; cursor:pointer; transition:background 0.13s, border-color 0.13s, color 0.13s;
+  &:hover { border-color:$navy-600; color:$text-1; }
+}
+.chTabBtnActive { background:$primary; border-color:$primary; color:$white; }
+.chTabCount {
+  padding:1px 8px; border-radius:999px; background:rgba($navy-600,0.12); color:inherit;
+  font-size:10.5px; font-weight:700;
+  .chTabBtnActive & { background:rgba($white,0.22); }
+}
+.chNewBtn {
+  margin-left:auto; padding:8px 20px; border-radius:999px; border:none; background:$accent; color:$primary;
+  font-family:$font; font-size:12.5px; font-weight:700; cursor:pointer; transition:background 0.13s, transform 0.13s;
+  &:hover { background:$lime-600; transform:translateY(-1px); }
+}
+
+// Slim meta row under the tabs — item count on the left, manual refresh on the right, echoing
+// the reference page's filter/results row.
+.chMetaRow {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid $border;
+}
+.chMetaCount { font-size:11.5px; color:$text-4; }
+.chRefreshBtn {
+  display:flex; align-items:center; gap:6px; padding:6px 14px; border-radius:999px; border:1px solid $border;
+  background:$white; color:$text-2; font-family:$font; font-size:11.5px; font-weight:600; cursor:pointer;
+  transition:background 0.13s, border-color 0.13s;
+  &:hover { background:$bg-soft; border-color:$navy-600; }
+}
+
+.chForm { display:flex; flex-direction:column; gap:16px; max-width:480px; }
+.chField { display:flex; flex-direction:column; gap:7px; }
+.chFieldLabel { font-size:12px; font-weight:600; color:$text-2; }
+.chInput, .chTextarea {
+  width:100%; box-sizing:border-box; padding:10px 14px; border:1.5px solid $border; border-radius:10px;
+  font-size:13px; font-family:$font; color:$text-1; outline:none; transition:border-color 0.13s, box-shadow 0.13s;
+  &:focus { border-color:$accent; box-shadow:0 0 0 3px rgba($accent,0.15); }
+  &::placeholder { color:$text-4; }
+}
+.chTextarea { resize:vertical; }
+// Inline Data Center picker shown under a News row when "Assign Data Center" is clicked.
+.chInlineAssign { margin-top:10px; padding-top:10px; border-top:1px solid $border; }
+.chPillRow { display:flex; flex-wrap:wrap; gap:8px; }
+.chPill {
+  padding:8px 16px; border-radius:999px; cursor:pointer; font-size:12px; font-weight:600;
+  font-family:$font; transition:border-color 0.13s, background 0.13s, color 0.13s;
+  border:1.5px solid $border; background:$white; color:$text-3;
+  &:hover { border-color:$navy-600; color:$text-1; }
+}
+.chPillActive { border-color:$accent; background:rgba($accent,0.14); color:$text-1; }
+.chError { font-size:12px; color:$red; }
+.chFormActions { display:flex; gap:10px; margin-top:6px; justify-content:flex-end; }
+.chCancelBtn {
+  padding:10px 22px; border-radius:999px; border:1.5px solid $border; background:$white; color:$text-2;
+  font-family:$font; font-size:12.5px; font-weight:600; cursor:pointer; transition:background 0.13s;
+  &:hover { background:$bg-soft; }
+}
+.chSaveBtn {
+  padding:10px 22px; border-radius:999px; border:none; background:$accent; color:$primary;
+  font-family:$font; font-size:12.5px; font-weight:700; cursor:pointer; transition:background 0.13s, transform 0.13s;
+  &:hover { background:$lime-600; transform:translateY(-1px); }
+  &:disabled { background:$border; color:$text-4; cursor:not-allowed; transform:none; }
+}
+
+.chList { display:flex; flex-direction:column; gap:8px; }
+.chRow {
+  display:flex; align-items:center; gap:12px; padding:13px 16px; background:$bg-soft; border:1px solid $border;
+  border-radius:12px; transition:border-color 0.13s, box-shadow 0.13s;
+  &:hover { border-color:$accent; box-shadow:0 2px 10px rgba($primary,0.06); }
+}
+.chRowBody  { flex:1; min-width:0; }
+.chRowTitle { font-size:13px; font-weight:600; color:$text-1; line-height:1.3; }
+.chRowMeta  { font-size:11px; color:$text-4; margin-top:2px; }
+.chRowActions { display:flex; gap:8px; flex-shrink:0; }
+.chRowBtn {
+  padding:6px 14px; border-radius:999px; border:1.5px solid $border; background:$white; color:$text-2;
+  font-family:$font; font-size:11.5px; font-weight:600; cursor:pointer; transition:background 0.13s, border-color 0.13s, color 0.13s;
+  &:hover { background:$bg-soft; }
+}
+.chRowBtnDanger {
+  color:$red; border-color:rgba($red,0.4);
+  &:hover { background:rgba($red,0.08); border-color:$red; }
+}
+
+.chEmptyState  { display:flex; flex-direction:column; align-items:center; gap:6px; padding:48px 0; text-align:center; }
+.chEmptyIcon   { font-size:32px; opacity:0.7; margin-bottom:4px; }
+.chEmptyTitle  { font-size:14px; font-weight:700; color:$text-1; }
+.chEmptySubtitle { font-size:12px; color:$text-4; }

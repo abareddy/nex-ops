@@ -21,9 +21,34 @@ $text-1    : #22294F;
 $text-2    : #383F5E;
 $text-3    : #646982;
 $text-4    : #9194A5;
+$teal      : #72D9DC;
 $font      : 'F37Moon', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
 
 // ── Resets ────────────────────────────────────────────────────────────────────
+// This webpart lives in nexopsLanding's content iframe (its own SharePoint page, its own
+// document) — .root filling 100vh with overflow:hidden isn't enough on its own: if that page's
+// real document height (SharePoint chrome + this webpart) exceeds one viewport, the browser
+// still draws a native scrollbar on the iframe's own html/body, which CSS scoped to .root can
+// never reach. Hiding it here (while .root's own internal scroll containers keep working)
+// matches the scrollbar-hidden-but-still-scrollable treatment used everywhere else.
+:global(html), :global(body) {
+  overflow: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+// The site-wide nav bar customizer normally hides SharePoint's own native page header via a
+// CSS rule it injects — but it deliberately skips rendering entirely when the page is loaded
+// inside an iframe (to avoid a duplicate nav bar), so that CSS never gets injected here when
+// this page is embedded in nexopsLanding's content iframe. That leaves SharePoint's native
+// header visible above .root, adding height the page never had when viewed standalone, which
+// is what pushes it past one viewport and re-triggers a scrollbar despite the rule above.
+// Hiding it here too makes DMS's own page height consistent whether standalone or iframed.
+:global([data-automationid="MinimalHeader"]) {
+  display: none !important;
+}
+
 .root *,
 .root *::before,
 .root *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -37,7 +62,7 @@ a      { font-family: $font; }
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background: $bg-soft;
+  background: $white;
   font-family: $font;
   color: $text-1;
 }
@@ -94,7 +119,7 @@ a      { font-family: $font; }
   align-items: center;
   gap: 4px;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 500;
   color: rgba(255,255,255,0.75);
@@ -117,7 +142,7 @@ a      { font-family: $font; }
   left: 0;
   background: $white;
   border: 1px solid $border;
-  border-radius: 8px;
+  border-radius: 0;
   box-shadow: 0 8px 24px rgba(0,0,0,0.12);
   min-width: 160px;
   z-index: 200;
@@ -174,7 +199,7 @@ a      { font-family: $font; }
   align-items: center;
   gap: 8px;
   padding: 4px 8px 4px 4px;
-  border-radius: 8px;
+  border-radius: 0;
   transition: background .15s;
   &:hover { background: rgba(255,255,255,0.08); }
 }
@@ -212,6 +237,9 @@ a      { font-family: $font; }
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 // Department selector
@@ -229,7 +257,7 @@ a      { font-family: $font; }
 
 .deptIcon {
   width: 28px; height: 28px;
-  border-radius: 7px;
+  border-radius: 0;
   background: $accent-lt;
   color: $primary;
   display: flex; align-items: center; justify-content: center;
@@ -294,7 +322,7 @@ a      { font-family: $font; }
   left: 0; top: 0; bottom: 0;
   width: 3px;
   background: $accent;
-  border-radius: 0 2px 2px 0;
+  border-radius: 0;
 }
 
 .navIcon  { display: flex; align-items: center; color: $text-4; flex-shrink: 0; }
@@ -339,7 +367,7 @@ a      { font-family: $font; }
   margin: 12px;
   background: linear-gradient(135deg, rgba($primary,0.04) 0%, rgba($accent,0.08) 100%);
   border: 1px solid $border;
-  border-radius: 10px;
+  border-radius: 0;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -358,7 +386,7 @@ a      { font-family: $font; }
   padding: 8px 12px;
   background: $accent;
   color: $primary;
-  border-radius: 7px;
+  border-radius: 0;
   font-size: 11.5px;
   font-weight: 700;
   display: flex;
@@ -384,6 +412,9 @@ a      { font-family: $font; }
   display: flex;
   flex-direction: column;
   padding: 12px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 // ── Hero Banner ───────────────────────────────────────────────────────────────
@@ -396,7 +427,7 @@ a      { font-family: $font; }
   padding: 22px 28px;
   overflow: hidden;
   position: relative;
-  border-radius: 12px;
+  border-radius: 0;
   margin-bottom: 12px;
 }
 
@@ -422,7 +453,7 @@ a      { font-family: $font; }
   align-items: center;
   background: rgba(255,255,255,0.12);
   border: 1px solid rgba(255,255,255,0.22);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 0 4px 0 12px;
   gap: 8px;
   max-width: 460px;
@@ -445,7 +476,7 @@ a      { font-family: $font; }
 .heroSearchFilter {
   padding: 6px;
   color: rgba(255,255,255,0.7);
-  border-radius: 6px;
+  border-radius: 0;
   display: flex; align-items: center; justify-content: center;
   transition: background .12s;
   &:hover { background: rgba(255,255,255,0.1); color: $white; }
@@ -483,7 +514,7 @@ a      { font-family: $font; }
 .statCard {
   background: $white;
   border: 1px solid $border;
-  border-radius: 10px;
+  border-radius: 0;
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -494,7 +525,7 @@ a      { font-family: $font; }
 
 .statIconWrap {
   width: 40px; height: 40px;
-  border-radius: 10px;
+  border-radius: 0;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
@@ -531,33 +562,22 @@ a      { font-family: $font; }
   text-overflow: ellipsis;
 }
 
-// ── Content Grids ─────────────────────────────────────────────────────────────
-.contentGrid {
-  display: grid;
-  grid-template-columns: 1fr 320px 200px;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
+// ── Content Column ────────────────────────────────────────────────────────────
+// Single full-width vertical stack now (Filters → Document Repository → Recently
+// Accessed/Approvals row) — gap here keeps every section on the same 12px rhythm.
 .leftCol  { display: flex; flex-direction: column; gap: 12px; }
-.midCol   { display: flex; flex-direction: column; gap: 12px; }
-.rightCol { display: flex; flex-direction: column; gap: 10px; }
 
-.bottomGrid {
-  display: grid;
-  grid-template-columns: 1fr 320px 200px;
-  gap: 12px;
-}
-
-.bottomLeft  { display: flex; flex-direction: column; gap: 12px; }
-.bottomMid   { display: flex; flex-direction: column; gap: 12px; }
-.bottomRight { display: flex; flex-direction: column; gap: 12px; }
+// Recently Accessed + Document Approvals row — nested inside .leftCol so it sits directly
+// below Document Repository.
+.repoBottomRow   { display: flex; gap: 12px; }
+.repoBottomFixed { width: 550px; min-width: 550px; flex-shrink: 0; }
+.repoBottomFlex  { flex: 1; min-width: 0; }
 
 // ── Card Shell ────────────────────────────────────────────────────────────────
 .card {
   background: $white;
   border: 1px solid $border;
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -585,7 +605,7 @@ a      { font-family: $font; }
   color: $blue-2;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: 0;
   transition: background .12s;
   white-space: nowrap;
   &:hover { background: $blue-lt; }
@@ -605,7 +625,7 @@ a      { font-family: $font; }
   padding: 6px 12px;
   background: $blue-2;
   color: $white;
-  border-radius: 7px;
+  border-radius: 0;
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -620,7 +640,7 @@ a      { font-family: $font; }
   padding: 6px 12px;
   border: 1px solid $border;
   color: $text-2;
-  border-radius: 7px;
+  border-radius: 0;
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -661,12 +681,12 @@ a      { font-family: $font; }
   text-align: left;
   font-size: 10.5px;
   font-weight: 600;
-  color: $text-4;
+  color: $accent;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 8px 14px;
   border-bottom: 1px solid $border;
-  background: $bg-soft;
+  background: $primary;
 }
 
 .repoThInner {
@@ -675,7 +695,7 @@ a      { font-family: $font; }
   gap: 4px;
 }
 
-.repoSortIco { color: $text-4; }
+.repoSortIco { color: $accent; }
 
 .repoRow {
   border-bottom: 1px solid rgba($border, 0.6);
@@ -715,7 +735,7 @@ a      { font-family: $font; }
 
 .repoMenuBtn {
   width: 26px; height: 26px;
-  border-radius: 6px;
+  border-radius: 0;
   color: $text-4;
   display: flex; align-items: center; justify-content: center;
   transition: background .12s, color .12s;
@@ -725,144 +745,15 @@ a      { font-family: $font; }
 .repoFooter {
   padding: 10px 16px;
   font-size: 11px;
-  color: $text-4;
+  color: $accent;
   border-top: 1px solid $border;
-  background: $bg-soft;
-}
-
-// ── Recent Documents ──────────────────────────────────────────────────────────
-.recentDocsList { padding: 4px 0; }
-
-.recentDocItem {
+  background: $primary;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  border-bottom: 1px solid rgba($border,0.6);
-  transition: background .12s;
-  &:last-child { border-bottom: none; }
-  &:hover { background: $bg-soft; }
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.recentDocThumb {
-  width: 36px;
-  height: 44px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-}
-
-.docType_pdf  { background: $blue-lt;   color: $blue-1; }
-.docType_docx { background: $blue-lt;   color: $blue-2; }
-.docType_xlsx { background: $accent-lt; color: $primary; }
-
-.recentDocExt { font-size: 8px; font-weight: 800; }
-
-.recentDocBody { flex: 1; min-width: 0; }
-
-.recentDocCode {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: $blue-2;
-  margin-bottom: 2px;
-}
-
-.recentDocName {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: $text-1;
-  line-height: 1.3;
-  margin-bottom: 4px;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.recentDocMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.recentDocDept {
-  display: inline-block;
-  padding: 1px 6px;
-  background: $blue-lt;
-  color: $blue-1;
-  border-radius: 4px;
-  font-size: 9px;
-  font-weight: 600;
-  width: fit-content;
-}
-
-.recentDocDateVer { font-size: 10px; color: $text-4; }
-
-.recentDocMenu {
-  flex-shrink: 0;
-  width: 24px; height: 24px;
-  border-radius: 5px;
-  color: $text-4;
-  display: flex; align-items: center; justify-content: center;
-  transition: background .12s;
-  &:hover { background: $bg-soft; color: $text-2; }
-}
-
-.recentDocsFooter {
-  padding: 10px 16px;
-  border-top: 1px solid $border;
-  display: flex;
-  justify-content: center;
-}
-
-.viewAllDocsBtn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: $blue-2;
-  padding: 6px 16px;
-  border-radius: 7px;
-  border: 1px solid $border;
-  transition: background .12s;
-  &:hover { background: $blue-lt; }
-}
-
-// ── Quick Actions ─────────────────────────────────────────────────────────────
-.quickActionsList { padding: 4px 0; }
-
-.quickActionItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 16px;
-  text-align: left;
-  border-bottom: 1px solid rgba($border, 0.6);
-  transition: background .12s;
-  &:last-child { border-bottom: none; }
-  &:hover { background: $bg-soft; }
-}
-
-.qaIcon {
-  display: flex;
-  align-items: center;
-  color: $text-3;
-  flex-shrink: 0;
-}
-
-.qaLabel {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 500;
-  color: $text-2;
-}
 
 // ── Filters Panel ─────────────────────────────────────────────────────────────
 .clearAllBtn {
@@ -870,22 +761,28 @@ a      { font-family: $font; }
   color: $blue-2;
   font-weight: 600;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: 0;
   transition: background .12s;
   &:hover { background: $blue-lt; }
 }
 
+// Filters now sit in their own full-width bar above Document Repository — laid out as a row
+// of columns (wraps on narrow widths) so each field stays vertical (label above control)
+// instead of stretching one field per line across the whole width.
 .filterSelects {
-  padding: 10px 14px;
+  padding: 14px 16px;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .filterSelectGroup {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1 1 200px;
+  min-width: 200px;
 }
 
 .filterSelectLabel {
@@ -902,19 +799,73 @@ a      { font-family: $font; }
   gap: 6px;
   width: 100%;
   padding: 8px 10px;
-  background: $bg-soft;
+  background: $white;
   border: 1px solid $border;
-  border-radius: 7px;
+  border-radius: 0;
   font-size: 12px;
   color: $text-2;
   text-align: left;
   transition: border-color .12s, background .12s;
-  &:hover { border-color: $dl-6; background: $white; }
+  &:hover { border-color: $dl-6; background: $bg-soft; }
 }
 
-.filterSelectIco { color: $text-4; flex-shrink: 0; }
 .filterSelectVal { flex: 1; }
 .filterSelectArrow { color: $text-4; flex-shrink: 0; }
+
+select.filterSelectBtn {
+  appearance: none;
+  cursor: pointer;
+}
+
+.filterDateInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  font-family: inherit;
+  color: $text-2;
+  width: 100%;
+
+  // The browser's own built-in date-picker icon (there's no separate icon added alongside it
+  // any more) — recolored to $accent using the exact same calendar glyph (IC.calendar) used
+  // everywhere else in the app, so it's a perfect match rather than an approximated filter.
+  &::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 1;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2370DB4D'><path d='M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z'/></svg>");
+    background-size: 14px 14px;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+}
+
+.repoPagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.repoPageBtn {
+  padding: 5px 10px;
+  border: 1px solid $border;
+  border-radius: 0;
+  background: $primary;
+  font-size: 12px;
+  color: $accent;
+  transition: border-color .12s, background .12s;
+  &:hover:not(:disabled) { border-color: $dl-6; }
+  &:disabled { opacity: 0.4; cursor: default; }
+}
+
+.repoPageInfo {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: $accent;
+  background: $primary;
+}
 
 .applyFiltersBtn {
   display: block;
@@ -923,7 +874,7 @@ a      { font-family: $font; }
   padding: 9px;
   background: $accent;
   color: $primary;
-  border-radius: 7px;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 700;
   text-align: center;
@@ -937,6 +888,9 @@ a      { font-family: $font; }
   gap: 12px;
   padding: 14px 16px;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 .fileCard {
@@ -952,7 +906,7 @@ a      { font-family: $font; }
 .fileThumb {
   width: 56px;
   height: 64px;
-  border-radius: 8px;
+  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -979,6 +933,9 @@ a      { font-family: $font; }
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .fileTimeAgo {
@@ -988,8 +945,27 @@ a      { font-family: $font; }
   white-space: nowrap;
 }
 
+.fileAccessCount {
+  font-size: 9px;
+  color: $blue-2;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
 // ── Document Approvals ────────────────────────────────────────────────────────
-.approvalsList { padding: 4px 0; }
+// Capped to match Recently Accessed's natural content height (both cards share the same
+// header, so an equal content-area height keeps the two card borders lined up) — extra
+// approvals scroll internally instead of growing the card taller. Recently Accessed grew a
+// line taller once it started showing "Accessed N times", so this needed to grow with it.
+.approvalsList {
+  padding: 4px 0;
+  max-height: 160px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
 
 .approvalItem {
   display: flex;
@@ -1004,7 +980,7 @@ a      { font-family: $font; }
 
 .approvalIcon {
   width: 34px; height: 34px;
-  border-radius: 8px;
+  border-radius: 0;
   background: $blue-lt;
   color: $blue-2;
   display: flex; align-items: center; justify-content: center;
@@ -1036,77 +1012,10 @@ a      { font-family: $font; }
   font-size: 10px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: 0;
   border: 1px solid;
   white-space: nowrap;
 }
-
-// ── Storage Overview ──────────────────────────────────────────────────────────
-.storageBody {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.storageUsedRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.storageUsedLabel {
-  font-size: 11px;
-  font-weight: 600;
-  color: $text-3;
-}
-
-.storageUsedValue {
-  font-size: 13px;
-  font-weight: 700;
-  color: $primary;
-}
-
-.storageTotal {
-  font-size: 11px;
-  font-weight: 500;
-  color: $text-4;
-}
-
-.storageBar {
-  width: 100%;
-  height: 8px;
-  background: $border;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.storageBarFill {
-  height: 100%;
-  background: linear-gradient(90deg, $blue-2, $blue-3);
-  border-radius: 4px;
-  transition: width .4s ease;
-}
-
-.storagePct {
-  font-size: 10.5px;
-  color: $text-4;
-  text-align: right;
-}
-
-.storageDocCount {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 12px;
-  background: $bg-soft;
-  border-radius: 8px;
-  margin-top: 4px;
-}
-
-.storageDocNum   { font-size: 22px; font-weight: 800; color: $primary; line-height: 1; }
-.storageDocLabel { font-size: 11px; color: $text-4; }
 
 // ── Footer ────────────────────────────────────────────────────────────────────
 .footer {
@@ -1134,11 +1043,72 @@ a      { font-family: $font; }
   font-size: 11px;
   color: rgba(255,255,255,0.55);
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: 0;
   transition: color .12s, background .12s;
   &:hover { color: $white; background: rgba(255,255,255,0.08); }
   & + & {
     border-left: 1px solid rgba(255,255,255,0.15);
     border-radius: 0;
   }
+}
+
+// ── View All modal ────────────────────────────────────────────────────────────
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(34,41,79,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modalPanel {
+  background: $white;
+  border-radius: 0;
+  width: 560px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 48px rgba(0,0,0,0.25);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid $border;
+  flex-shrink: 0;
+}
+
+.modalTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: $primary;
+}
+
+.modalCloseBtn {
+  width: 28px; height: 28px;
+  border-radius: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: $text-3;
+  transition: background .12s, color .12s;
+  &:hover { background: $bg-soft; color: $text-1; }
+}
+
+.modalBody {
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.modalEmpty {
+  padding: 24px;
+  text-align: center;
+  color: $text-3;
+  font-size: 13px;
 }
